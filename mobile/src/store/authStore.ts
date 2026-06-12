@@ -31,12 +31,31 @@ interface AuthState {
 export const useAuthStore = create<AuthState>()(
   persist(
     (set, get) => ({
-      // Initial state
-      user: null,
-      preferences: null,
-      isAuthenticated: false,
-      isLoading: true,
-      isOnboardingComplete: false,
+      // Initial state (development bypass)
+      user: {
+        id: 'dev-user',
+        email: 'dev@example.com',
+        name: 'Dev User',
+        role: 'student',
+        school: 'Test University',
+        campus: 'Kennesaw',
+        residence_hall: 'Dev Hall',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+      preferences: {
+        user_id: 'dev-user',
+        logging_frequency: 'daily',
+        reminder_time: '09:00',
+        gentle_reminders: false,
+        ai_insights: true,
+        anonymized_analysis: false,
+        dark_mode: false,
+        goals: [],
+      },
+      isAuthenticated: true,
+      isLoading: false,
+      isOnboardingComplete: true,
       session: null,
       
       // Actions

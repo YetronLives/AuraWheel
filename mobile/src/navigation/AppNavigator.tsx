@@ -59,34 +59,27 @@ export function AppNavigator() {
         animation: 'slide_from_right',
       }}
     >
-      {!isAuthenticated ? (
-        // Auth Stack
-        <Stack.Screen name="Auth" component={AuthNavigator} />
-      ) : !isOnboardingComplete ? (
-        // Onboarding Stack
-        <Stack.Screen name="Onboarding" component={OnboardingNavigator} />
-      ) : (
-        // Main App Stack
-        <>
-          <Stack.Screen name="MainTabs" component={MainTabNavigator} />
-          <Stack.Screen name="Profile" component={ProfileScreen} />
-          <Stack.Screen name="AIAssistant" component={AIAssistantScreen} />
-          <Stack.Screen name="CampusMap" component={CampusMapScreen} />
-          <Stack.Screen name="BreathingActivity" component={BreathingActivityScreen} />
-          <Stack.Screen name="SoothingColors" component={SoothingColorsScreen} />
-          <Stack.Screen name="FocusSort" component={FocusSortScreen} />
-          <Stack.Screen name="MindfulTaps" component={MindfulTapsScreen} />
-          <Stack.Screen name="StudyBuddies" component={StudyBuddiesScreen} />
-          <Stack.Screen name="GroupChat" component={GroupChatScreen} />
-          <Stack.Screen name="RequestGroup" component={RequestGroupScreen} />
-          
-          {/* Admin Screens */}
-          <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
-          <Stack.Screen name="AdminAnalytics" component={AdminAnalyticsScreen} />
-          <Stack.Screen name="AdminGroups" component={AdminGroupsScreen} />
-          <Stack.Screen name="AdminAnnouncements" component={AdminAnnouncementsScreen} />
-        </>
-      )}
+      {/**
+       * Authentication temporarily bypassed for development.
+       * The app will open directly into the main stack.
+       */}
+      <Stack.Screen name="MainTabs" component={MainTabNavigator} />
+      <Stack.Screen name="Profile" component={ProfileScreen} />
+      <Stack.Screen name="AIAssistant" component={AIAssistantScreen} />
+      <Stack.Screen name="CampusMap" component={CampusMapScreen} />
+      <Stack.Screen name="BreathingActivity" component={BreathingActivityScreen} />
+      <Stack.Screen name="SoothingColors" component={SoothingColorsScreen} />
+      <Stack.Screen name="FocusSort" component={FocusSortScreen} />
+      <Stack.Screen name="MindfulTaps" component={MindfulTapsScreen} />
+      <Stack.Screen name="StudyBuddies" component={StudyBuddiesScreen} />
+      <Stack.Screen name="GroupChat" component={GroupChatScreen} />
+      <Stack.Screen name="RequestGroup" component={RequestGroupScreen} />
+      
+      {/* Admin Screens */}
+      <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
+      <Stack.Screen name="AdminAnalytics" component={AdminAnalyticsScreen} />
+      <Stack.Screen name="AdminGroups" component={AdminGroupsScreen} />
+      <Stack.Screen name="AdminAnnouncements" component={AdminAnnouncementsScreen} />
     </Stack.Navigator>
   );
 }
