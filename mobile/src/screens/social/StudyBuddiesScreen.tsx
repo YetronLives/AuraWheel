@@ -39,6 +39,8 @@ const SAMPLE_GROUPS: StudyGroup[] = [
     location: 'Library, Room 204',
     next_meeting_time: 'Wed, 7:00 PM',
     member_count: 48,
+    group_type: 'study',
+    is_official: false,
     created_by: '',
     created_at: '',
     updated_at: '',
@@ -51,6 +53,8 @@ const SAMPLE_GROUPS: StudyGroup[] = [
     location: 'Health Sciences Building',
     next_meeting_time: 'Thu, 6:30 PM',
     member_count: 67,
+    group_type: 'study',
+    is_official: false,
     created_by: '',
     created_at: '',
     updated_at: '',
@@ -63,6 +67,8 @@ const SAMPLE_GROUPS: StudyGroup[] = [
     location: 'Student Center, Room 301',
     next_meeting_time: 'Tue, 5:00 PM',
     member_count: 52,
+    group_type: 'study',
+    is_official: false,
     created_by: '',
     created_at: '',
     updated_at: '',
@@ -75,6 +81,8 @@ const SAMPLE_GROUPS: StudyGroup[] = [
     location: 'Coles College Building',
     next_meeting_time: 'Mon, 7:30 PM',
     member_count: 91,
+    group_type: 'study',
+    is_official: false,
     created_by: '',
     created_at: '',
     updated_at: '',
@@ -87,6 +95,8 @@ const SAMPLE_GROUPS: StudyGroup[] = [
     location: 'Social Sciences Building',
     next_meeting_time: 'Fri, 4:00 PM',
     member_count: 73,
+    group_type: 'study',
+    is_official: false,
     created_by: '',
     created_at: '',
     updated_at: '',
@@ -214,7 +224,7 @@ export function StudyBuddiesScreen() {
                     {isJoined && (
                       <Button
                         title="Chat"
-                        onPress={() => handleOpenChat(group.id, group.major)}
+                        onPress={() => handleOpenChat(group.id, group.major ?? group.name)}
                         variant="secondary"
                         size="sm"
                         style={styles.actionButton}

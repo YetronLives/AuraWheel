@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -7,13 +7,16 @@ import {
   TouchableOpacity,
   Linking,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { ArrowLeft, MapPin, Clock, Phone } from 'lucide-react-native';
 
 import { GradientBackground, Card } from '../../components';
-import { useAppStore } from '../../store';
+import { useAppStore, useAuthStore } from '../../store';
+import { fetchCampusPlaces } from '../../services/residenceLife';
+import { CampusPlace } from '../../types';
 import { 
   fontSize, 
   fontWeight, 
@@ -27,7 +30,18 @@ import {
 export function CampusMapScreen() {
   const navigation = useNavigation();
   const darkMode = useAppStore((state) => state.darkMode);
+  const { user } = useAuthStore();
   const theme = darkMode ? darkTheme : lightTheme;
+
+  const [places, setPlaces] = useState<CampusPlace[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchCampusPlaces(user?.campus)
+      .then(setPlaces)
+      .catch((err) => console.error('Error loading campus places:', err))
+      .finally(() => setLoading(false));
+  }, [user?.campus]);
 
   // Handle phone call
   const handlePhoneCall = async (phoneNumber: string) => {
@@ -47,44 +61,6 @@ export function CampusMapScreen() {
       Alert.alert('Error', 'Could not initiate the phone call.');
     }
   };
-
-  const resources = [
-    {
-      name: 'Counseling Center',
-      location: 'Student Center, Room 201',
-      hours: 'Mon-Fri: 8am - 5pm',
-      phone: '(470) 578-6600',
-      description: 'Free and confidential counseling services for all students.',
-    },
-    {
-      name: 'Health Services',
-      location: 'Health Building, 1st Floor',
-      hours: 'Mon-Fri: 9am - 6pm',
-      phone: '(470) 578-6644',
-      description: 'Primary care, immunizations, and health education.',
-    },
-    {
-      name: 'Recreation Center',
-      location: 'Sports Complex',
-      hours: '6am - 10pm Daily',
-      phone: '(470) 578-6225',
-      description: 'Fitness facilities, group classes, and wellness programs.',
-    },
-    {
-      name: 'Meditation Room',
-      location: 'Library, Floor 3',
-      hours: 'Open 24/7',
-      phone: null,
-      description: 'A quiet space for meditation and reflection.',
-    },
-    {
-      name: 'Campus Police (Non-Emergency)',
-      location: 'Public Safety Building',
-      hours: '24/7',
-      phone: '(470) 578-6206',
-      description: 'For non-emergency assistance and escort services.',
-    },
-  ];
 
   return (
     <GradientBackground>
@@ -108,49 +84,65 @@ export function CampusMapScreen() {
           <Card variant="gradient" padding="lg" style={styles.mapPlaceholder}>
             <MapPin size={48} color={colors.white} />
             <Text style={styles.mapText}>
-              Interactive map coming soon
+              {places.length} places on campus
             </Text>
             <Text style={styles.mapSubtext}>
-              View resources on campus map
+              Find resources and buildings near you
             </Text>
           </Card>
 
           {/* Resources List */}
           <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>
-            Wellness Resources
+            Campus Places
           </Text>
 
-          {resources.map((resource, index) => (
-            <Card key={index} variant="default" padding="lg" style={styles.resourceCard}>
+          {loading && (
+            <ActivityIndicator color={theme.text.accent} style={{ marginVertical: spacing.lg }} />
+          )}
+
+          {!loading && places.length === 0 && (
+            <Text style={[styles.detailText, { color: theme.text.secondary }]}>
+              No places available yet.
+            </Text>
+          )}
+
+          {places.map((place) => (
+            <Card key={place.id} variant="default" padding="lg" style={styles.resourceCard}>
               <Text style={[styles.resourceName, { color: theme.text.primary }]}>
-                {resource.name}
+                {place.name}
               </Text>
-              <Text style={[styles.resourceDescription, { color: theme.text.secondary }]}>
-                {resource.description}
-              </Text>
-              
+              {!!place.description && (
+                <Text style={[styles.resourceDescription, { color: theme.text.secondary }]}>
+                  {place.description}
+                </Text>
+              )}
+
               <View style={styles.resourceDetails}>
-                <View style={styles.detailRow}>
-                  <MapPin size={16} color={theme.text.accent} />
-                  <Text style={[styles.detailText, { color: theme.text.secondary }]}>
-                    {resource.location}
-                  </Text>
-                </View>
-                <View style={styles.detailRow}>
-                  <Clock size={16} color={theme.text.accent} />
-                  <Text style={[styles.detailText, { color: theme.text.secondary }]}>
-                    {resource.hours}
-                  </Text>
-                </View>
-                {resource.phone && (
+                {!!place.address && (
+                  <View style={styles.detailRow}>
+                    <MapPin size={16} color={theme.text.accent} />
+                    <Text style={[styles.detailText, { color: theme.text.secondary }]}>
+                      {place.address}
+                    </Text>
+                  </View>
+                )}
+                {!!place.hours && (
+                  <View style={styles.detailRow}>
+                    <Clock size={16} color={theme.text.accent} />
+                    <Text style={[styles.detailText, { color: theme.text.secondary }]}>
+                      {place.hours}
+                    </Text>
+                  </View>
+                )}
+                {!!place.phone && (
                   <TouchableOpacity
-                    onPress={() => handlePhoneCall(resource.phone!)}
+                    onPress={() => handlePhoneCall(place.phone!)}
                     style={styles.detailRow}
                     activeOpacity={0.7}
                   >
                     <Phone size={16} color={theme.text.accent} />
                     <Text style={[styles.detailText, styles.phoneText, { color: theme.text.accent }]}>
-                      {resource.phone}
+                      {place.phone}
                     </Text>
                   </TouchableOpacity>
                 )}

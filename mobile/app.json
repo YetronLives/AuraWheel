@@ -38,7 +38,14 @@
           "icon": "./assets/icon.png",
           "color": "#a855f7"
         }
-      ]
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "AuraWheel needs access to your photos so you can add a poster image to campus events."
+        }
+      ],
+      "@react-native-community/datetimepicker"
     ],
     "extra": {
       "eas": {

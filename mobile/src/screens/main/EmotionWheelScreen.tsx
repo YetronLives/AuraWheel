@@ -8,7 +8,8 @@ import {
   Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CheckCircle } from 'lucide-react-native';
+import { useNavigation } from '@react-navigation/native';
+import { CheckCircle, ArrowLeft } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 
@@ -30,6 +31,7 @@ const { width } = Dimensions.get('window');
 const WHEEL_SIZE = width - 80;
 
 export function EmotionWheelScreen() {
+  const navigation = useNavigation();
   const darkMode = useAppStore((state) => state.darkMode);
   const { addMoodLog } = useAppStore();
   const { user } = useAuthStore();
@@ -125,6 +127,9 @@ export function EmotionWheelScreen() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.topBackButton}>
+            <ArrowLeft size={24} color={theme.text.primary} />
+          </TouchableOpacity>
           <Text style={[styles.title, { color: theme.text.primary }]}>
             How are you feeling?
           </Text>
@@ -262,6 +267,9 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: spacing.xl,
     paddingBottom: 120,
+  },
+  topBackButton: {
+    marginBottom: spacing.md,
   },
   title: {
     fontSize: fontSize.xxl,

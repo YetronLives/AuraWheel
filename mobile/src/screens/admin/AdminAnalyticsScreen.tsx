@@ -68,7 +68,7 @@ export function AdminAnalyticsScreen() {
             <ArrowLeft size={24} color={theme.text.primary} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: theme.text.primary }]}>
-            Analytics
+            Campus Analytics
           </Text>
           <View style={{ width: 24 }} />
         </View>
@@ -77,6 +77,11 @@ export function AdminAnalyticsScreen() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
+          <Text style={[styles.institutionNote, { color: theme.text.muted }]}>
+            Institution-wide data, visible to admins only. RAs see only their own
+            community in My Community Stats.
+          </Text>
+
           {/* Time Range Selector */}
           <View style={styles.timeRangeContainer}>
             {(['week', 'month', 'semester'] as TimeRange[]).map((range) => (
@@ -219,6 +224,11 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
     paddingTop: 0,
     paddingBottom: 100,
+  },
+  institutionNote: {
+    fontSize: fontSize.xs,
+    lineHeight: 18,
+    marginBottom: spacing.md,
   },
   timeRangeContainer: {
     flexDirection: 'row',

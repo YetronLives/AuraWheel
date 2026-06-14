@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -10,23 +10,36 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
-import { User, Heart, Sparkles } from 'lucide-react-native';
+import {
+  User as UserIcon,
+  Heart,
+  Sparkles,
+  Calendar,
+  ChevronRight,
+  UserPlus,
+  Users,
+  AlertTriangle,
+  Activity,
+  ShieldCheck,
+} from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { GradientBackground, Button, Card } from '../../components';
+import { GradientBackground, Card } from '../../components';
 import { useAppStore, useAuthStore } from '../../store';
 import { supabase } from '../../services/supabase';
-import { 
-  fontSize, 
-  fontWeight, 
-  spacing, 
+import { fetchUpcomingEvents, fetchResidentEngagement, ResidentEngagement } from '../../services/residenceLife';
+import {
+  fontSize,
+  fontWeight,
+  spacing,
   borderRadius,
-  lightTheme, 
+  lightTheme,
   darkTheme,
   colors,
   gradients,
 } from '../../constants';
 import { RootStackParamList } from '../../navigation/AppNavigator';
+import { CampusEvent } from '../../types';
 
 interface SchoolInfo {
   name: string;
@@ -38,173 +51,264 @@ export function HomeScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const darkMode = useAppStore((state) => state.darkMode);
   const { currentWellness, moodLogs } = useAppStore();
-  const { user } = useAuthStore();
+  const { user, hasAdminAccess } = useAuthStore();
   const theme = darkMode ? darkTheme : lightTheme;
+  const isStaff = hasAdminAccess();
 
   const [schoolInfo, setSchoolInfo] = useState<SchoolInfo | null>(null);
+  const [events, setEvents] = useState<CampusEvent[]>([]);
+  const [engagement, setEngagement] = useState<ResidentEngagement | null>(null);
 
-  // Check if user has logged any moods - if not, show 0%
+  const accentGradient = darkMode ? gradients.dark.accent : gradients.light.accent;
+  const cardGradient = darkMode ? gradients.dark.card : gradients.light.card;
+
   const hasLoggedMood = moodLogs && moodLogs.length > 0;
+  const moodScore = hasLoggedMood ? currentWellness?.mood_score ?? 0 : 0;
+  const isLinkedToRA = !!user?.assigned_ra_id;
 
-  // Fetch school info based on user's school
   useEffect(() => {
     const fetchSchoolInfo = async () => {
       if (!user?.school) return;
-
       try {
         const { data, error } = await supabase
           .from('schools')
           .select('name, logo_url, primary_color')
           .ilike('name', `%${user.school}%`)
           .single();
-
-        if (error) {
-          console.log('School not found, using default');
-          return;
-        }
-
-        if (data) {
-          setSchoolInfo(data);
-        }
+        if (error) return;
+        if (data) setSchoolInfo(data);
       } catch (err) {
         console.error('Failed to fetch school info:', err);
       }
     };
-
     fetchSchoolInfo();
   }, [user?.school]);
 
-  // Default wellness values - show 0% if no mood has been logged
-  const wellnessAreas = [
-    { name: 'Mood', value: hasLoggedMood ? (currentWellness?.mood_score ?? 0) : 0, gradient: darkMode ? gradients.wellness.mood.dark : gradients.wellness.mood.light },
-    { name: 'Sleep', value: hasLoggedMood ? (currentWellness?.sleep_score ?? 0) : 0, gradient: darkMode ? gradients.wellness.sleep.dark : gradients.wellness.sleep.light },
-    { name: 'Social', value: hasLoggedMood ? (currentWellness?.social_score ?? 0) : 0, gradient: darkMode ? gradients.wellness.social.dark : gradients.wellness.social.light },
-    { name: 'Energy', value: hasLoggedMood ? (currentWellness?.energy_score ?? 0) : 0, gradient: darkMode ? gradients.wellness.energy.dark : gradients.wellness.energy.light },
-    { name: 'Focus', value: hasLoggedMood ? (currentWellness?.focus_score ?? 0) : 0, gradient: darkMode ? gradients.wellness.focus.dark : gradients.wellness.focus.light },
-    { name: 'Stress', value: hasLoggedMood ? (currentWellness?.stress_score ?? 0) : 0, gradient: darkMode ? gradients.wellness.stress.dark : gradients.wellness.stress.light },
-    { name: 'Balance', value: hasLoggedMood ? (currentWellness?.balance_score ?? 0) : 0, gradient: darkMode ? gradients.wellness.balance.dark : gradients.wellness.balance.light },
-  ];
+  const loadStaff = useCallback(async () => {
+    try {
+      setEngagement(await fetchResidentEngagement());
+    } catch (err) {
+      console.error('Error loading RA overview:', err);
+    }
+  }, []);
 
-  const accentGradient = darkMode ? gradients.dark.accent : gradients.light.accent;
-  const cardGradient = darkMode ? gradients.dark.card : gradients.light.card;
+  const loadStudent = useCallback(async () => {
+    try {
+      const evts = await fetchUpcomingEvents();
+      setEvents(evts.slice(0, 2));
+    } catch (err) {
+      console.error('Error loading events:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isStaff) loadStaff();
+    else loadStudent();
+  }, [isStaff, loadStaff, loadStudent]);
+
+  const formatDate = (iso: string) =>
+    new Date(iso).toLocaleDateString(undefined, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+
+  const renderHeader = () => (
+    <View style={styles.header}>
+      <View style={styles.schoolLogoContainer}>
+        {schoolInfo?.logo_url ? (
+          <Image source={{ uri: schoolInfo.logo_url }} style={styles.schoolLogo} resizeMode="contain" />
+        ) : (
+          <Sparkles size={32} color={theme.text.accent} />
+        )}
+      </View>
+      <TouchableOpacity onPress={() => navigation.navigate('Profile')} style={styles.userButton}>
+        <Text style={[styles.greeting, { color: theme.text.purple }]}>
+          Hi, {user?.name?.split(' ')[0] || 'Friend'}
+        </Text>
+        <UserIcon size={20} color={theme.text.accent} />
+      </TouchableOpacity>
+    </View>
+  );
+
+  const renderStudent = () => (
+    <>
+      {/* Progress snapshot */}
+      <LinearGradient
+        colors={cardGradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.progressCard}
+      >
+        <View style={styles.progressRow}>
+          <View>
+            <Text style={[styles.progressLabel, { color: theme.text.secondary }]}>Today's mood</Text>
+            <Text style={[styles.progressValue, { color: theme.text.primary }]}>
+              {hasLoggedMood ? `${moodScore}%` : 'Not logged'}
+            </Text>
+            <Text style={[styles.progressHint, { color: theme.text.secondary }]}>
+              {hasLoggedMood ? 'Keep up your streak!' : 'Start with a quick check-in'}
+            </Text>
+          </View>
+          <Heart size={36} color={colors.pink[400]} />
+        </View>
+        <TouchableOpacity
+          style={[styles.primaryBtn, { backgroundColor: theme.background.cardSolid }]}
+          onPress={() => navigation.navigate('EmotionWheel')}
+        >
+          <Text style={[styles.primaryBtnText, { color: theme.text.accent }]}>Check in now</Text>
+        </TouchableOpacity>
+      </LinearGradient>
+
+      {/* My RA */}
+      <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>Your RA</Text>
+      <TouchableOpacity onPress={() => navigation.navigate('Profile')}>
+        <Card variant="default" padding="md" style={styles.raCard}>
+          <View style={styles.raRow}>
+            <View style={[styles.raIcon, { backgroundColor: theme.background.card }]}>
+              <UserPlus size={20} color={theme.text.accent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.raTitle, { color: theme.text.primary }]}>
+                {isLinkedToRA ? "You're connected with your RA" : 'Connect with your RA'}
+              </Text>
+              <Text style={[styles.raDescription, { color: theme.text.secondary }]}>
+                {isLinkedToRA
+                  ? 'Your RA can support you and your community'
+                  : "Enter your RA's referral code to get connected"}
+              </Text>
+            </View>
+            <ChevronRight size={20} color={theme.text.muted} />
+          </View>
+        </Card>
+      </TouchableOpacity>
+
+      {/* Upcoming events */}
+      <View style={styles.sectionHeader}>
+        <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>Upcoming Events</Text>
+        <TouchableOpacity onPress={() => navigation.navigate('Events')}>
+          <Text style={[styles.seeAll, { color: theme.text.accent }]}>See all</Text>
+        </TouchableOpacity>
+      </View>
+      {events.length === 0 ? (
+        <Card variant="default" padding="lg" style={styles.emptyCard}>
+          <Text style={[styles.emptyText, { color: theme.text.secondary }]}>
+            No upcoming events yet.
+          </Text>
+        </Card>
+      ) : (
+        events.map((event) => (
+          <TouchableOpacity key={event.id} onPress={() => navigation.navigate('Events')}>
+            <Card variant="default" padding="md" style={styles.eventCard}>
+              <View style={styles.eventRow}>
+                <View style={[styles.eventDate, { backgroundColor: theme.background.card }]}>
+                  <Calendar size={18} color={theme.text.accent} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.eventTitle, { color: theme.text.primary }]} numberOfLines={1}>
+                    {event.title}
+                  </Text>
+                  <Text style={[styles.eventMeta, { color: theme.text.secondary }]} numberOfLines={1}>
+                    {formatDate(event.starts_at)}
+                  </Text>
+                </View>
+                <ChevronRight size={18} color={theme.text.muted} />
+              </View>
+            </Card>
+          </TouchableOpacity>
+        ))
+      )}
+    </>
+  );
+
+  const renderStaff = () => (
+    <>
+      <LinearGradient
+        colors={accentGradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.staffCard}
+      >
+        <Text style={styles.staffTitle}>Your community at a glance</Text>
+        <View style={styles.staffStatsRow}>
+          <View style={styles.staffStat}>
+            <Users size={20} color={colors.white} />
+            <Text style={styles.staffStatValue}>{engagement?.residentCount ?? '—'}</Text>
+            <Text style={styles.staffStatLabel}>Residents</Text>
+          </View>
+          <View style={styles.staffStat}>
+            <AlertTriangle size={20} color={colors.white} />
+            <Text style={styles.staffStatValue}>{engagement?.openAlerts ?? '—'}</Text>
+            <Text style={styles.staffStatLabel}>Open alerts</Text>
+          </View>
+          <View style={styles.staffStat}>
+            <Activity size={20} color={colors.white} />
+            <Text style={styles.staffStatValue}>{engagement?.checkInsLast7d ?? '—'}</Text>
+            <Text style={styles.staffStatLabel}>Check-ins 7d</Text>
+          </View>
+        </View>
+      </LinearGradient>
+
+      {/* Referral code */}
+      {!!user?.ra_referral_code && (
+        <Card variant="default" padding="lg" style={styles.codeCard}>
+          <Text style={[styles.codeLabel, { color: theme.text.secondary }]}>
+            Your resident referral code
+          </Text>
+          <Text style={[styles.codeValue, { color: theme.text.primary }]}>
+            {user.ra_referral_code}
+          </Text>
+          <Text style={[styles.codeHint, { color: theme.text.muted }]}>
+            Share with residents to link them to you. Manage it in Profile.
+          </Text>
+        </Card>
+      )}
+
+      {/* Shortcuts */}
+      <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>Quick actions</Text>
+      <TouchableOpacity onPress={() => navigation.navigate('RAMonitor')}>
+        <Card variant="default" padding="md" style={styles.raCard}>
+          <View style={styles.raRow}>
+            <View style={[styles.raIcon, { backgroundColor: theme.background.card }]}>
+              <ShieldCheck size={20} color={theme.text.accent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.raTitle, { color: theme.text.primary }]}>RA Monitor</Text>
+              <Text style={[styles.raDescription, { color: theme.text.secondary }]}>
+                Review alerts and check-in notes
+              </Text>
+            </View>
+            <ChevronRight size={20} color={theme.text.muted} />
+          </View>
+        </Card>
+      </TouchableOpacity>
+      <TouchableOpacity onPress={() => navigation.navigate('RAStats')}>
+        <Card variant="default" padding="md" style={styles.raCard}>
+          <View style={styles.raRow}>
+            <View style={[styles.raIcon, { backgroundColor: theme.background.card }]}>
+              <Activity size={20} color={theme.text.accent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.raTitle, { color: theme.text.primary }]}>My Community Stats</Text>
+              <Text style={[styles.raDescription, { color: theme.text.secondary }]}>
+                Mood trends and engagement for your residents
+              </Text>
+            </View>
+            <ChevronRight size={20} color={theme.text.muted} />
+          </View>
+        </Card>
+      </TouchableOpacity>
+    </>
+  );
 
   return (
     <GradientBackground>
       <SafeAreaView style={styles.container} edges={['top']}>
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Header */}
-          <View style={styles.header}>
-            {/* School Logo (left side) */}
-            <View style={styles.schoolLogoContainer}>
-              {schoolInfo?.logo_url ? (
-                <Image
-                  source={{ uri: schoolInfo.logo_url }}
-                  style={styles.schoolLogo}
-                  resizeMode="contain"
-                />
-              ) : (
-                <Sparkles size={32} color={theme.text.accent} />
-              )}
-            </View>
-            
-            {/* User Profile Button (right side) */}
-            <TouchableOpacity
-              onPress={() => navigation.navigate('Profile')}
-              style={styles.userButton}
-            >
-              <Text style={[styles.greeting, { color: theme.text.purple }]}>
-                Hi, {user?.name || 'Friend'}
-              </Text>
-              <User size={20} color={theme.text.accent} />
-            </TouchableOpacity>
-          </View>
-
-          {/* Daily Check-in Card */}
-          <LinearGradient
-            colors={cardGradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.checkInCard}
-          >
-            <View style={styles.checkInContent}>
-              <View>
-                <Text style={[styles.checkInTitle, { color: theme.text.purple }]}>
-                  Daily Check-in
-                </Text>
-                <Text style={[styles.checkInSubtitle, { color: theme.text.secondary }]}>
-                  How are you feeling today?
-                </Text>
-              </View>
-              <Heart size={32} color={colors.pink[400]} />
-            </View>
-            <Button
-              title="Open Emotion Wheel"
-              onPress={() => navigation.navigate('MainTabs', { screen: 'Wheel' } as any)}
-              variant="secondary"
-              fullWidth
-            />
-          </LinearGradient>
-
-          {/* Wellness Wheel */}
-          <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>
-            Your Wellness Wheel
-          </Text>
-          <Card variant="default" style={styles.wellnessCard}>
-            {/* Wheel Visualization */}
-            <View style={styles.wheelContainer}>
-              <View style={[styles.wheelBorder, { borderColor: darkMode ? colors.indigo[900] : colors.purple[100] }]}>
-                {wellnessAreas.map((area, index) => {
-                  const angle = (index * 360) / wellnessAreas.length;
-                  const radius = 45;
-                  const x = 50 + radius * Math.cos((angle * Math.PI) / 180);
-                  const y = 50 + radius * Math.sin((angle * Math.PI) / 180);
-                  
-                  return (
-                    <View
-                      key={area.name}
-                      style={[
-                        styles.wellnessNode,
-                        {
-                          left: `${x}%`,
-                          top: `${y}%`,
-                        },
-                      ]}
-                    >
-                      <LinearGradient
-                        colors={area.gradient}
-                        style={styles.nodeGradient}
-                      >
-                        <Text style={styles.nodeValue}>{area.value}%</Text>
-                      </LinearGradient>
-                      <Text style={[styles.nodeLabel, { color: theme.text.secondary }]}>
-                        {area.name}
-                      </Text>
-                    </View>
-                  );
-                })}
-                
-                {/* Center Heart */}
-                <View style={styles.wheelCenter}>
-                  <LinearGradient
-                    colors={accentGradient}
-                    style={styles.centerGradient}
-                  >
-                    <Heart size={32} color={colors.white} />
-                  </LinearGradient>
-                </View>
-              </View>
-            </View>
-
-            <Button
-              title="Chat with AI Assistant"
-              onPress={() => navigation.navigate('AIAssistant')}
-              fullWidth
-              style={styles.aiButton}
-            />
-          </Card>
+        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          {renderHeader()}
+          {isStaff ? renderStaff() : renderStudent()}
         </ScrollView>
       </SafeAreaView>
     </GradientBackground>
@@ -212,116 +316,56 @@ export function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: spacing.xl,
-    paddingBottom: 100,
-  },
+  container: { flex: 1 },
+  scrollContent: { padding: spacing.xl, paddingBottom: 100 },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: spacing.xl,
   },
-  schoolLogoContainer: {
-    width: 48,
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  schoolLogo: {
-    width: 48,
-    height: 48,
-  },
-  userButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  greeting: {
-    fontSize: fontSize.lg,
-    fontWeight: fontWeight.medium,
-  },
-  checkInCard: {
-    borderRadius: borderRadius.card,
-    padding: spacing.xl,
-    marginBottom: spacing.xl,
-  },
-  checkInContent: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.lg,
-  },
-  checkInTitle: {
-    fontSize: fontSize.lg,
-    fontWeight: fontWeight.semibold,
-    marginBottom: spacing.xs,
-  },
-  checkInSubtitle: {
-    fontSize: fontSize.base,
-  },
-  sectionTitle: {
-    fontSize: fontSize.lg,
-    fontWeight: fontWeight.semibold,
-    marginBottom: spacing.lg,
-  },
-  wellnessCard: {
-    padding: spacing.xl,
-  },
-  wheelContainer: {
-    aspectRatio: 1,
-    width: '100%',
-    maxWidth: 280,
-    alignSelf: 'center',
-    marginBottom: spacing.xl,
-  },
-  wheelBorder: {
-    flex: 1,
-    borderRadius: 9999,
-    borderWidth: 8,
-    position: 'relative',
-  },
-  wellnessNode: {
-    position: 'absolute',
-    alignItems: 'center',
-    transform: [{ translateX: -24 }, { translateY: -24 }],
-  },
-  nodeGradient: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  nodeValue: {
-    color: colors.white,
-    fontSize: fontSize.xs,
-    fontWeight: fontWeight.medium,
-  },
-  nodeLabel: {
-    fontSize: fontSize.xs,
-    marginTop: spacing.xs,
-    textAlign: 'center',
-  },
-  wheelCenter: {
-    position: 'absolute',
-    top: '50%',
-    left: '50%',
-    transform: [{ translateX: -40 }, { translateY: -40 }],
-  },
-  centerGradient: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  aiButton: {
-    marginTop: spacing.md,
-  },
+  schoolLogoContainer: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  schoolLogo: { width: 48, height: 48 },
+  userButton: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  greeting: { fontSize: fontSize.lg, fontWeight: fontWeight.medium },
+
+  progressCard: { borderRadius: borderRadius.card, padding: spacing.xl, marginBottom: spacing.xl },
+  progressRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.lg },
+  progressLabel: { fontSize: fontSize.sm },
+  progressValue: { fontSize: fontSize.xxl, fontWeight: fontWeight.bold, marginVertical: spacing.xs },
+  progressHint: { fontSize: fontSize.sm },
+  primaryBtn: { paddingVertical: spacing.md, borderRadius: borderRadius.button, alignItems: 'center' },
+  primaryBtnText: { fontSize: fontSize.base, fontWeight: fontWeight.semibold },
+
+  sectionTitle: { fontSize: fontSize.lg, fontWeight: fontWeight.semibold, marginBottom: spacing.md },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.xl, marginBottom: spacing.md },
+  seeAll: { fontSize: fontSize.sm, fontWeight: fontWeight.medium },
+
+  raCard: { marginBottom: spacing.sm },
+  raRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  raIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  raTitle: { fontSize: fontSize.base, fontWeight: fontWeight.semibold },
+  raDescription: { fontSize: fontSize.sm, marginTop: 2 },
+
+  emptyCard: { alignItems: 'center' },
+  emptyText: { fontSize: fontSize.base, textAlign: 'center' },
+  eventCard: { marginBottom: spacing.sm },
+  eventRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  eventDate: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  eventTitle: { fontSize: fontSize.base, fontWeight: fontWeight.medium },
+  eventMeta: { fontSize: fontSize.xs, marginTop: 2 },
+
+  staffCard: { borderRadius: borderRadius.card, padding: spacing.xl, marginBottom: spacing.xl },
+  staffTitle: { fontSize: fontSize.lg, fontWeight: fontWeight.bold, color: colors.white, marginBottom: spacing.lg },
+  staffStatsRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  staffStat: { alignItems: 'center', gap: spacing.xs, flex: 1 },
+  staffStatValue: { fontSize: fontSize.xl, fontWeight: fontWeight.bold, color: colors.white },
+  staffStatLabel: { fontSize: fontSize.xs, color: 'rgba(255,255,255,0.85)' },
+
+  codeCard: { alignItems: 'center', marginBottom: spacing.xl },
+  codeLabel: { fontSize: fontSize.sm, marginBottom: spacing.xs },
+  codeValue: { fontSize: fontSize.xxl, fontWeight: fontWeight.bold, letterSpacing: 2 },
+  codeHint: { fontSize: fontSize.xs, textAlign: 'center', marginTop: spacing.xs },
 });
 
 export default HomeScreen;

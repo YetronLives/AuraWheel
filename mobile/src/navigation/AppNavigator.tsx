@@ -19,12 +19,20 @@ import MindfulTapsScreen from '../screens/activities/MindfulTapsScreen';
 import StudyBuddiesScreen from '../screens/social/StudyBuddiesScreen';
 import GroupChatScreen from '../screens/social/GroupChatScreen';
 import RequestGroupScreen from '../screens/social/RequestGroupScreen';
+import EventsScreen from '../screens/social/EventsScreen';
+
+// Wellness sub-feature screens (migrated from tabs to the stack)
+import EmotionWheelScreen from '../screens/main/EmotionWheelScreen';
+import InsightsScreen from '../screens/main/InsightsScreen';
+import UnwindScreen from '../screens/main/UnwindScreen';
 
 // Admin screens
 import AdminDashboardScreen from '../screens/admin/AdminDashboardScreen';
 import AdminAnalyticsScreen from '../screens/admin/AdminAnalyticsScreen';
 import AdminGroupsScreen from '../screens/admin/AdminGroupsScreen';
 import AdminAnnouncementsScreen from '../screens/admin/AdminAnnouncementsScreen';
+import RAMonitorScreen from '../screens/admin/RAMonitorScreen';
+import RAStatsScreen from '../screens/admin/RAStatsScreen';
 
 export type RootStackParamList = {
   Auth: undefined;
@@ -40,17 +48,24 @@ export type RootStackParamList = {
   StudyBuddies: undefined;
   GroupChat: { groupId: string; groupName: string };
   RequestGroup: undefined;
-  // Admin
+  Events: undefined;
+  // Wellness sub-features (migrated from tabs to stack)
+  EmotionWheel: undefined;
+  Insights: undefined;
+  Unwind: undefined;
+  // Admin / RA
   AdminDashboard: undefined;
   AdminAnalytics: undefined;
   AdminGroups: undefined;
   AdminAnnouncements: undefined;
+  RAMonitor: undefined;
+  RAStats: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export function AppNavigator() {
-  const { isAuthenticated, isOnboardingComplete, hasAdminAccess } = useAuthStore();
+  const { isAuthenticated, isOnboardingComplete, hasAdminAccess, isAdmin } = useAuthStore();
 
   return (
     <Stack.Navigator
@@ -79,12 +94,28 @@ export function AppNavigator() {
           <Stack.Screen name="StudyBuddies" component={StudyBuddiesScreen} />
           <Stack.Screen name="GroupChat" component={GroupChatScreen} />
           <Stack.Screen name="RequestGroup" component={RequestGroupScreen} />
-          
-          {/* Admin Screens */}
-          <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
-          <Stack.Screen name="AdminAnalytics" component={AdminAnalyticsScreen} />
-          <Stack.Screen name="AdminGroups" component={AdminGroupsScreen} />
-          <Stack.Screen name="AdminAnnouncements" component={AdminAnnouncementsScreen} />
+          <Stack.Screen name="Events" component={EventsScreen} />
+
+          {/* Wellness sub-features (reachable from the Wellness tab) */}
+          <Stack.Screen name="EmotionWheel" component={EmotionWheelScreen} />
+          <Stack.Screen name="Insights" component={InsightsScreen} />
+          <Stack.Screen name="Unwind" component={UnwindScreen} />
+
+          {/* Staff screens (RA + admin) */}
+          {hasAdminAccess() && (
+            <>
+              <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} />
+              <Stack.Screen name="AdminGroups" component={AdminGroupsScreen} />
+              <Stack.Screen name="AdminAnnouncements" component={AdminAnnouncementsScreen} />
+              <Stack.Screen name="RAMonitor" component={RAMonitorScreen} />
+              <Stack.Screen name="RAStats" component={RAStatsScreen} />
+            </>
+          )}
+
+          {/* Campus-wide analytics - admin only */}
+          {isAdmin() && (
+            <Stack.Screen name="AdminAnalytics" component={AdminAnalyticsScreen} />
+          )}
         </>
       )}
     </Stack.Navigator>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,7 @@ import { ArrowLeft, Building, Check, X } from 'lucide-react-native';
 import { GradientBackground, Button, Input, Card } from '../../components';
 import { useAppStore, useAuthStore } from '../../store';
 import { supabase } from '../../services/supabase';
+import { fetchResidenceHalls, redeemResidentReferral } from '../../services/residenceLife';
 import { 
   fontSize, 
   fontWeight, 
@@ -24,7 +25,7 @@ import {
   RESIDENCE_HALLS,
 } from '../../constants';
 import { OnboardingStackParamList } from '../../navigation/OnboardingNavigator';
-import { Campus } from '../../types';
+import { Campus, ResidenceHall } from '../../types';
 
 type ResidentVerificationScreenNavigationProp = NativeStackNavigationProp<
   OnboardingStackParamList,
@@ -42,22 +43,46 @@ export function ResidentVerificationScreen({ navigation }: ResidentVerificationS
 
   const [campus, setCampus] = useState<Campus | null>(null);
   const [residenceHall, setResidenceHall] = useState<string | null>(null);
+  const [halls, setHalls] = useState<ResidenceHall[]>([]);
   const [hasReferralCode, setHasReferralCode] = useState<boolean | null>(null);
   const [referralCode, setReferralCode] = useState('');
-  const [referralStatus, setReferralStatus] = useState<'idle' | 'success' | 'error'>('idle');
+  const [referralStatus, setReferralStatus] = useState<'idle' | 'success' | 'error' | 'checking'>('idle');
+  const [referralError, setReferralError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    fetchResidenceHalls()
+      .then(setHalls)
+      .catch((err) => console.error('Error loading residence halls:', err));
+  }, []);
 
   const handleCampusSelect = (selectedCampus: Campus) => {
     setCampus(selectedCampus);
     setResidenceHall(null);
   };
 
-  const validateReferralCode = () => {
-    // Demo: only accept "abc-123"
-    if (referralCode === 'abc-123') {
+  const findHallId = (name: string | null): string | undefined =>
+    halls.find((h) => h.name === name && (!campus || h.campus === campus))?.id;
+
+  const validateReferralCode = async () => {
+    if (!referralCode.trim()) {
+      setReferralStatus('idle');
+      return;
+    }
+    setReferralStatus('checking');
+    setReferralError(null);
+    try {
+      const updatedUser = await redeemResidentReferral(referralCode);
       setReferralStatus('success');
-    } else {
+      // Reflect the RA link / inherited residence assignment immediately.
+      if (user) {
+        setUser({ ...user, ...updatedUser });
+        if (updatedUser.campus) setCampus(updatedUser.campus);
+        if (updatedUser.residence_hall) setResidenceHall(updatedUser.residence_hall);
+      }
+    } catch (err: any) {
       setReferralStatus('error');
+      setReferralError(err?.message ?? 'Invalid referral code');
     }
   };
 
@@ -66,15 +91,17 @@ export function ResidentVerificationScreen({ navigation }: ResidentVerificationS
 
     setLoading(true);
     try {
+      const residence_hall_id = findHallId(residenceHall) ?? user.residence_hall_id ?? null;
       await supabase
         .from('users')
-        .update({ 
-          campus, 
-          residence_hall: residenceHall 
+        .update({
+          campus,
+          residence_hall: residenceHall,
+          residence_hall_id,
         })
         .eq('id', user.id);
 
-      setUser({ ...user, campus, residence_hall: residenceHall });
+      setUser({ ...user, campus, residence_hall: residenceHall, residence_hall_id: residence_hall_id ?? undefined });
       navigation.navigate('MoodPreferences');
     } catch (error) {
       console.error('Error updating residence:', error);
@@ -178,7 +205,7 @@ export function ResidentVerificationScreen({ navigation }: ResidentVerificationS
           {residenceHall && hasReferralCode === null && (
             <View style={styles.referralSection}>
               <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>
-                Do you have a referral code?
+                Do you have your RA's code?
               </Text>
               <View style={styles.referralButtons}>
                 <TouchableOpacity
@@ -204,8 +231,10 @@ export function ResidentVerificationScreen({ navigation }: ResidentVerificationS
                 onChangeText={(text) => {
                   setReferralCode(text);
                   setReferralStatus('idle');
+                  setReferralError(null);
                 }}
-                placeholder="Enter referral code"
+                placeholder="Enter your RA's code (e.g. RA-7K2QX)"
+                autoCapitalize="characters"
                 onBlur={validateReferralCode}
                 rightIcon={
                   referralStatus === 'success' ? (
@@ -215,8 +244,13 @@ export function ResidentVerificationScreen({ navigation }: ResidentVerificationS
                   ) : null
                 }
               />
+              {referralStatus === 'success' && (
+                <Text style={[styles.successText]}>
+                  You're connected with your RA!
+                </Text>
+              )}
               {referralStatus === 'error' && (
-                <Text style={styles.errorText}>Invalid referral code</Text>
+                <Text style={styles.errorText}>{referralError ?? 'Invalid referral code'}</Text>
               )}
             </View>
           )}
@@ -322,6 +356,11 @@ const styles = StyleSheet.create({
   },
   errorText: {
     color: colors.red[500],
+    fontSize: fontSize.sm,
+    marginTop: spacing.xs,
+  },
+  successText: {
+    color: colors.green[600],
     fontSize: fontSize.sm,
     marginTop: spacing.xs,
   },

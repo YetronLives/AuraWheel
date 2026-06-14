@@ -9,7 +9,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Wind, Palette, Sprout, Target } from 'lucide-react-native';
+import { Wind, Palette, Sprout, Target, ArrowLeft } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { GradientBackground, Card } from '../../components';
@@ -87,6 +87,9 @@ export function UnwindScreen() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+            <ArrowLeft size={24} color={theme.text.primary} />
+          </TouchableOpacity>
           <Text style={[styles.title, { color: theme.text.primary }]}>
             Time to Unwind
           </Text>
@@ -147,6 +150,9 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: spacing.xl,
     paddingBottom: 120,
+  },
+  backButton: {
+    marginBottom: spacing.md,
   },
   title: {
     fontSize: fontSize.xxl,

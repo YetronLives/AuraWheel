@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -7,10 +7,17 @@ import {
   TouchableOpacity,
   Switch,
   Alert,
+  Modal,
+  TextInput,
+  ActivityIndicator,
+  Share,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import * as Clipboard from 'expo-clipboard';
 import { 
   ArrowLeft, 
   User, 
@@ -21,12 +28,21 @@ import {
   ChevronRight,
   GraduationCap,
   Building,
+  Calendar,
+  LayoutDashboard,
+  ShieldCheck,
+  UserPlus,
+  KeyRound,
+  Copy,
+  Share2,
+  X,
 } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { GradientBackground, Card } from '../../components';
 import { useAppStore, useAuthStore } from '../../store';
 import { supabase } from '../../services/supabase';
+import { redeemResidentReferral, redeemRACode } from '../../services/residenceLife';
 import { 
   fontSize, 
   fontWeight, 
@@ -39,13 +55,65 @@ import {
 } from '../../constants';
 import { RootStackParamList } from '../../navigation/AppNavigator';
 
+type CodeModalMode = 'connect-ra' | 'staff-code';
+
 export function ProfileScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const darkMode = useAppStore((state) => state.darkMode);
   const toggleDarkMode = useAppStore((state) => state.toggleDarkMode);
-  const { user, preferences, logout } = useAuthStore();
+  const { user, preferences, logout, hasAdminAccess, setUser } = useAuthStore();
   const theme = darkMode ? darkTheme : lightTheme;
   const accentGradient = darkMode ? gradients.dark.accent : gradients.light.accent;
+  const isStaff = hasAdminAccess();
+  const isLinkedToRA = !!user?.assigned_ra_id;
+
+  const [codeModal, setCodeModal] = useState<CodeModalMode | null>(null);
+  const [codeInput, setCodeInput] = useState('');
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const [codeSubmitting, setCodeSubmitting] = useState(false);
+
+  const openCodeModal = (mode: CodeModalMode) => {
+    setCodeModal(mode);
+    setCodeInput('');
+    setCodeError(null);
+  };
+
+  const handleSubmitCode = async () => {
+    if (!codeInput.trim() || !user) return;
+    setCodeSubmitting(true);
+    setCodeError(null);
+    try {
+      const updated =
+        codeModal === 'connect-ra'
+          ? await redeemResidentReferral(codeInput)
+          : await redeemRACode(codeInput);
+      setUser({ ...user, ...updated });
+      setCodeModal(null);
+      Alert.alert(
+        'Success',
+        codeModal === 'connect-ra'
+          ? "You're now connected with your RA."
+          : 'Staff access granted. Welcome aboard!'
+      );
+    } catch (err: any) {
+      setCodeError(err?.message ?? 'Invalid code');
+    } finally {
+      setCodeSubmitting(false);
+    }
+  };
+
+  const handleCopyCode = async () => {
+    if (!user?.ra_referral_code) return;
+    await Clipboard.setStringAsync(user.ra_referral_code);
+    Alert.alert('Copied', 'Your referral code is on the clipboard.');
+  };
+
+  const handleShareCode = async () => {
+    if (!user?.ra_referral_code) return;
+    await Share.share({
+      message: `Connect with me on AuraWheel using my RA code: ${user.ra_referral_code}`,
+    });
+  };
 
   const handleLogout = async () => {
     Alert.alert(
@@ -67,6 +135,12 @@ export function ProfileScreen() {
 
   const settingsItems = [
     {
+      icon: Calendar,
+      title: 'Campus Events',
+      description: 'Browse and RSVP to events',
+      onPress: () => navigation.navigate('Events'),
+    },
+    {
       icon: Bell,
       title: 'Notifications',
       description: 'Manage reminder settings',
@@ -77,6 +151,27 @@ export function ProfileScreen() {
       title: 'Privacy & Data',
       description: 'Control your data settings',
       onPress: () => {},
+    },
+    {
+      icon: KeyRound,
+      title: 'Staff access code',
+      description: 'Have an RA/admin invite code? Redeem it here',
+      onPress: () => openCodeModal('staff-code'),
+    },
+  ];
+
+  const staffItems = [
+    {
+      icon: LayoutDashboard,
+      title: 'RA / Admin Dashboard',
+      description: 'Manage groups, announcements & analytics',
+      onPress: () => navigation.navigate('AdminDashboard'),
+    },
+    {
+      icon: ShieldCheck,
+      title: 'RA Monitor',
+      description: 'Resident alerts and check-in notes',
+      onPress: () => navigation.navigate('RAMonitor'),
     },
   ];
 
@@ -131,6 +226,66 @@ export function ProfileScreen() {
               )}
             </View>
           </View>
+
+          {/* RA's own referral code (staff) */}
+          {isStaff && user?.ra_referral_code && (
+            <Card variant="default" padding="lg" style={styles.referralCard}>
+              <Text style={[styles.referralLabel, { color: theme.text.secondary }]}>
+                Your resident referral code
+              </Text>
+              <Text style={[styles.referralCode, { color: theme.text.primary }]}>
+                {user.ra_referral_code}
+              </Text>
+              <Text style={[styles.referralHint, { color: theme.text.muted }]}>
+                Share this with your residents so they can link to you.
+              </Text>
+              <View style={styles.referralActions}>
+                <TouchableOpacity
+                  style={[styles.referralActionBtn, { backgroundColor: theme.background.card }]}
+                  onPress={handleCopyCode}
+                >
+                  <Copy size={18} color={theme.text.accent} />
+                  <Text style={[styles.referralActionText, { color: theme.text.primary }]}>Copy</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.referralActionBtn, { backgroundColor: theme.background.card }]}
+                  onPress={handleShareCode}
+                >
+                  <Share2 size={18} color={theme.text.accent} />
+                  <Text style={[styles.referralActionText, { color: theme.text.primary }]}>Share</Text>
+                </TouchableOpacity>
+              </View>
+            </Card>
+          )}
+
+          {/* Connect with your RA (residents) */}
+          {!isStaff && (
+            <Card
+              variant="default"
+              padding="md"
+              style={styles.settingCard}
+              onPress={() => openCodeModal('connect-ra')}
+            >
+              <View style={styles.settingRow}>
+                <View style={styles.settingInfo}>
+                  <View style={[styles.settingIcon, { backgroundColor: theme.background.card }]}>
+                    <UserPlus size={20} color={theme.text.accent} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.settingTitle, { color: theme.text.primary }]}>
+                      {isLinkedToRA ? 'Connected with your RA' : 'Connect with your RA'}
+                    </Text>
+                    <Text style={[styles.settingDescription, { color: theme.text.secondary }]}>
+                      {isLinkedToRA
+                        ? 'Tap to link to a different RA code'
+                        : "Enter your RA's referral code"}
+                    </Text>
+                  </View>
+                </View>
+                <ChevronRight size={20} color={theme.text.muted} />
+              </View>
+            </Card>
+          )}
 
           {/* Dark Mode Toggle */}
           <Card variant="default" padding="md" style={styles.settingCard}>
@@ -191,6 +346,44 @@ export function ProfileScreen() {
             );
           })}
 
+          {/* Staff tools (RA / Admin only) */}
+          {isStaff && (
+            <>
+              <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>
+                Staff Tools
+              </Text>
+              {staffItems.map((item, index) => {
+                const Icon = item.icon;
+                return (
+                  <Card
+                    key={index}
+                    variant="default"
+                    padding="md"
+                    style={styles.settingCard}
+                    onPress={item.onPress}
+                  >
+                    <View style={styles.settingRow}>
+                      <View style={styles.settingInfo}>
+                        <View style={[styles.settingIcon, { backgroundColor: theme.background.card }]}>
+                          <Icon size={20} color={theme.text.accent} />
+                        </View>
+                        <View>
+                          <Text style={[styles.settingTitle, { color: theme.text.primary }]}>
+                            {item.title}
+                          </Text>
+                          <Text style={[styles.settingDescription, { color: theme.text.secondary }]}>
+                            {item.description}
+                          </Text>
+                        </View>
+                      </View>
+                      <ChevronRight size={20} color={theme.text.muted} />
+                    </View>
+                  </Card>
+                );
+              })}
+            </>
+          )}
+
           {/* Goals */}
           {preferences?.goals && preferences.goals.length > 0 && (
             <>
@@ -221,6 +414,68 @@ export function ProfileScreen() {
             <Text style={styles.logoutText}>Log Out</Text>
           </TouchableOpacity>
         </ScrollView>
+
+        {/* Code entry modal (connect-to-RA / staff access) */}
+        <Modal
+          visible={codeModal !== null}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setCodeModal(null)}
+        >
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            style={styles.modalOverlay}
+          >
+            <View style={[styles.modalCard, { backgroundColor: theme.background.primary }]}>
+              <View style={styles.modalHeader}>
+                <Text style={[styles.modalTitle, { color: theme.text.primary }]}>
+                  {codeModal === 'connect-ra' ? 'Connect with your RA' : 'Staff access code'}
+                </Text>
+                <TouchableOpacity onPress={() => setCodeModal(null)}>
+                  <X size={24} color={theme.text.secondary} />
+                </TouchableOpacity>
+              </View>
+              <Text style={[styles.modalDescription, { color: theme.text.secondary }]}>
+                {codeModal === 'connect-ra'
+                  ? "Enter the referral code your RA gave you to link your account to them."
+                  : 'Enter the invite code provided by your administrator to unlock RA/admin tools.'}
+              </Text>
+              <TextInput
+                value={codeInput}
+                onChangeText={(t) => {
+                  setCodeInput(t);
+                  setCodeError(null);
+                }}
+                placeholder={codeModal === 'connect-ra' ? 'RA-7K2QX' : 'Invite code'}
+                placeholderTextColor={theme.text.muted}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                style={[
+                  styles.modalInput,
+                  {
+                    backgroundColor: theme.background.card,
+                    color: theme.text.primary,
+                    borderColor: codeError ? colors.red[500] : theme.border.default,
+                  },
+                ]}
+              />
+              {codeError && <Text style={styles.modalError}>{codeError}</Text>}
+              <TouchableOpacity
+                style={[styles.modalSubmit, { opacity: codeInput.trim() && !codeSubmitting ? 1 : 0.6 }]}
+                onPress={handleSubmitCode}
+                disabled={!codeInput.trim() || codeSubmitting}
+              >
+                {codeSubmitting ? (
+                  <ActivityIndicator color={colors.white} />
+                ) : (
+                  <Text style={styles.modalSubmitText}>
+                    {codeModal === 'connect-ra' ? 'Connect' : 'Redeem'}
+                  </Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </KeyboardAvoidingView>
+        </Modal>
       </SafeAreaView>
     </GradientBackground>
   );
@@ -329,6 +584,92 @@ const styles = StyleSheet.create({
   },
   goalText: {
     fontSize: fontSize.sm,
+  },
+  referralCard: {
+    marginBottom: spacing.md,
+    alignItems: 'center',
+  },
+  referralLabel: {
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.medium,
+    marginBottom: spacing.xs,
+  },
+  referralCode: {
+    fontSize: fontSize.xxl,
+    fontWeight: fontWeight.bold,
+    letterSpacing: 2,
+    marginBottom: spacing.xs,
+  },
+  referralHint: {
+    fontSize: fontSize.xs,
+    textAlign: 'center',
+    marginBottom: spacing.md,
+  },
+  referralActions: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  referralActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    borderRadius: borderRadius.pill,
+  },
+  referralActionText: {
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.medium,
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+  },
+  modalCard: {
+    borderTopLeftRadius: borderRadius.xl,
+    borderTopRightRadius: borderRadius.xl,
+    padding: spacing.xl,
+    paddingBottom: spacing.xxxl,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.sm,
+  },
+  modalTitle: {
+    fontSize: fontSize.lg,
+    fontWeight: fontWeight.bold,
+  },
+  modalDescription: {
+    fontSize: fontSize.sm,
+    lineHeight: 20,
+    marginBottom: spacing.lg,
+  },
+  modalInput: {
+    borderWidth: 1,
+    borderRadius: borderRadius.button,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    fontSize: fontSize.base,
+  },
+  modalError: {
+    color: colors.red[500],
+    fontSize: fontSize.sm,
+    marginTop: spacing.xs,
+  },
+  modalSubmit: {
+    backgroundColor: colors.purple[500],
+    borderRadius: borderRadius.button,
+    paddingVertical: spacing.lg,
+    alignItems: 'center',
+    marginTop: spacing.lg,
+  },
+  modalSubmitText: {
+    color: colors.white,
+    fontSize: fontSize.base,
+    fontWeight: fontWeight.semibold,
   },
   logoutButton: {
     flexDirection: 'row',

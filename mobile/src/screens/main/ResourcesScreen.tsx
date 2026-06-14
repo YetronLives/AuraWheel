@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -13,7 +13,9 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Music, FileText, MapPin, Users, Play, ExternalLink } from 'lucide-react-native';
 
 import { GradientBackground, Card } from '../../components';
-import { useAppStore } from '../../store';
+import { useAppStore, useAuthStore } from '../../store';
+import { fetchCampusPlaces } from '../../services/residenceLife';
+import { CampusPlace } from '../../types';
 import { 
   fontSize, 
   fontWeight, 
@@ -30,9 +32,17 @@ type Tab = 'sounds' | 'articles' | 'campus' | 'community';
 export function ResourcesScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const darkMode = useAppStore((state) => state.darkMode);
+  const { user } = useAuthStore();
   const theme = darkMode ? darkTheme : lightTheme;
   
   const [activeTab, setActiveTab] = useState<Tab>('sounds');
+  const [campusPlaces, setCampusPlaces] = useState<CampusPlace[]>([]);
+
+  useEffect(() => {
+    fetchCampusPlaces(user?.campus)
+      .then(setCampusPlaces)
+      .catch((err) => console.error('Error loading campus places:', err));
+  }, [user?.campus]);
 
   const tabs: { id: Tab; label: string; icon: typeof Music }[] = [
     { id: 'sounds', label: 'Sounds', icon: Music },
@@ -53,13 +63,6 @@ export function ResourcesScreen() {
     { title: 'Sleep Hygiene Tips', readTime: '7 min', category: 'Sleep' },
     { title: 'Building Healthy Habits', readTime: '6 min', category: 'Wellness' },
     { title: 'Mindfulness for Students', readTime: '8 min', category: 'Mental Health' },
-  ];
-
-  const campusResources = [
-    { name: 'Counseling Center', location: 'Student Center, Room 201', hours: '8am - 5pm' },
-    { name: 'Health Services', location: 'Health Building', hours: '9am - 6pm' },
-    { name: 'Recreation Center', location: 'Sports Complex', hours: '6am - 10pm' },
-    { name: 'Meditation Room', location: 'Library, Floor 3', hours: '24/7' },
   ];
 
   const communities = [
@@ -122,17 +125,21 @@ export function ResourcesScreen() {
               </Card>
             </TouchableOpacity>
             
-            {campusResources.map((resource, index) => (
-              <Card key={index} variant="default" padding="md" style={styles.listCard}>
+            {campusPlaces.map((place) => (
+              <Card key={place.id} variant="default" padding="md" style={styles.listCard}>
                 <Text style={[styles.resourceName, { color: theme.text.primary }]}>
-                  {resource.name}
+                  {place.name}
                 </Text>
-                <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>
-                  {resource.location}
-                </Text>
-                <Text style={[styles.resourceHours, { color: theme.text.accent }]}>
-                  {resource.hours}
-                </Text>
+                {!!place.address && (
+                  <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>
+                    {place.address}
+                  </Text>
+                )}
+                {!!place.hours && (
+                  <Text style={[styles.resourceHours, { color: theme.text.accent }]}>
+                    {place.hours}
+                  </Text>
+                )}
               </Card>
             ))}
           </View>

@@ -8,7 +8,8 @@ import {
   Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { TrendingUp, Calendar, BarChart3 } from 'lucide-react-native';
+import { useNavigation } from '@react-navigation/native';
+import { TrendingUp, Calendar, BarChart3, ArrowLeft } from 'lucide-react-native';
 
 import { GradientBackground, Card } from '../../components';
 import { useAppStore } from '../../store';
@@ -27,6 +28,7 @@ const { width } = Dimensions.get('window');
 type TimeRange = 'week' | 'month' | 'year';
 
 export function InsightsScreen() {
+  const navigation = useNavigation();
   const darkMode = useAppStore((state) => state.darkMode);
   const { moodLogs } = useAppStore();
   const theme = darkMode ? darkTheme : lightTheme;
@@ -76,6 +78,9 @@ export function InsightsScreen() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+            <ArrowLeft size={24} color={theme.text.primary} />
+          </TouchableOpacity>
           <Text style={[styles.title, { color: theme.text.primary }]}>
             Your Insights
           </Text>
@@ -201,6 +206,9 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: spacing.xl,
     paddingBottom: 120,
+  },
+  backButton: {
+    marginBottom: spacing.md,
   },
   title: {
     fontSize: fontSize.xxl,

@@ -1,25 +1,21 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { View, StyleSheet } from 'react-native';
-import { BlurView } from 'expo-blur';
-import { Home, TrendingUp, Target, BookOpen, Wind } from 'lucide-react-native';
+import { Home, Users, Heart, BookOpen } from 'lucide-react-native';
 
 import { useAppStore } from '../store';
 import { lightTheme, darkTheme, borderRadius } from '../constants';
 
 // Import screens
 import HomeScreen from '../screens/main/HomeScreen';
-import InsightsScreen from '../screens/main/InsightsScreen';
-import EmotionWheelScreen from '../screens/main/EmotionWheelScreen';
+import CommunityScreen from '../screens/main/CommunityScreen';
+import WellnessScreen from '../screens/main/WellnessScreen';
 import ResourcesScreen from '../screens/main/ResourcesScreen';
-import UnwindScreen from '../screens/main/UnwindScreen';
 
 export type MainTabParamList = {
   Home: undefined;
-  Insights: undefined;
-  Wheel: undefined;
+  Community: undefined;
+  Wellness: undefined;
   Resources: undefined;
-  Unwind: undefined;
 };
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -59,17 +55,17 @@ export function MainTabNavigator() {
         }}
       />
       <Tab.Screen
-        name="Insights"
-        component={InsightsScreen}
+        name="Community"
+        component={CommunityScreen}
         options={{
-          tabBarIcon: ({ color, size }) => <TrendingUp size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <Users size={size} color={color} />,
         }}
       />
       <Tab.Screen
-        name="Wheel"
-        component={EmotionWheelScreen}
+        name="Wellness"
+        component={WellnessScreen}
         options={{
-          tabBarIcon: ({ color, size }) => <Target size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <Heart size={size} color={color} />,
         }}
       />
       <Tab.Screen
@@ -79,17 +75,8 @@ export function MainTabNavigator() {
           tabBarIcon: ({ color, size }) => <BookOpen size={size} color={color} />,
         }}
       />
-      <Tab.Screen
-        name="Unwind"
-        component={UnwindScreen}
-        options={{
-          tabBarIcon: ({ color, size }) => <Wind size={size} color={color} />,
-        }}
-      />
     </Tab.Navigator>
   );
 }
-
-const styles = StyleSheet.create({});
 
 export default MainTabNavigator;

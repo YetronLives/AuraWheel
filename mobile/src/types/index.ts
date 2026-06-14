@@ -44,6 +44,11 @@ export interface User {
   school: string;
   campus?: Campus;
   residence_hall?: string;
+  residence_hall_id?: string;
+  floor?: number;
+  room_number?: string;
+  assigned_ra_id?: string;
+  ra_referral_code?: string;
   created_at: string;
   updated_at: string;
 }
@@ -163,13 +168,20 @@ export interface YearlyMoodSummary {
 }
 
 // Group Types
+export type GroupType = 'residence' | 'interest' | 'study';
+
+export type GroupMemberRole = 'owner' | 'moderator' | 'member';
+
 export interface StudyGroup {
   id: string;
   name: string;
-  major: string;
+  major?: string;
   description?: string;
   location: string;
   next_meeting_time?: string;
+  group_type: GroupType;
+  residence_hall_id?: string;
+  is_official: boolean;
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -179,6 +191,7 @@ export interface StudyGroup {
 export interface GroupMember {
   group_id: string;
   user_id: string;
+  role: GroupMemberRole;
   joined_at: string;
   user?: User;
 }
@@ -192,8 +205,168 @@ export interface GroupChat {
   user?: User;
 }
 
+// Residence Life Types
+export interface ResidenceHall {
+  id: string;
+  school: string;
+  campus: Campus;
+  name: string;
+  address?: string;
+  latitude?: number;
+  longitude?: number;
+  total_floors?: number;
+  created_at?: string;
+}
+
+export interface RAAssignment {
+  id: string;
+  ra_id: string;
+  residence_hall_id: string;
+  floor?: number;
+  assigned_at: string;
+}
+
+export interface RAInviteCode {
+  id: string;
+  code: string;
+  residence_hall_id?: string;
+  floor?: number;
+  role: UserRole;
+  created_by?: string;
+  used_by?: string;
+  expires_at?: string;
+  used_at?: string;
+  created_at: string;
+}
+
+// Campus Places & Resources (map)
+export type PlaceCategory =
+  | 'dining'
+  | 'academic'
+  | 'library'
+  | 'health'
+  | 'safety'
+  | 'recreation'
+  | 'residence'
+  | 'parking'
+  | 'admin'
+  | 'other';
+
+export type ResourceCategory =
+  | 'mental_health'
+  | 'medical'
+  | 'safety'
+  | 'academic'
+  | 'financial'
+  | 'housing'
+  | 'it'
+  | 'dining'
+  | 'transportation'
+  | 'other';
+
+export interface CampusPlace {
+  id: string;
+  school: string;
+  campus?: Campus;
+  name: string;
+  category: PlaceCategory;
+  description?: string;
+  address?: string;
+  latitude?: number;
+  longitude?: number;
+  phone?: string;
+  hours?: string;
+  is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface CampusResource {
+  id: string;
+  school: string;
+  campus?: Campus;
+  title: string;
+  category: ResourceCategory;
+  description?: string;
+  phone?: string;
+  url?: string;
+  email?: string;
+  is_emergency: boolean;
+  place_id?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+// Events
+export type RsvpStatus = 'going' | 'maybe' | 'declined';
+
+export interface CampusEvent {
+  id: string;
+  group_id?: string;
+  created_by?: string;
+  title: string;
+  description?: string;
+  starts_at: string;
+  ends_at?: string;
+  place_id?: string;
+  location_text?: string;
+  latitude?: number;
+  longitude?: number;
+  capacity?: number;
+  target_audience: TargetAudience;
+  target_campus?: Campus;
+  target_residence_hall_id?: string;
+  image_url?: string;
+  created_at: string;
+  updated_at: string;
+  rsvp_count?: number;
+}
+
+export interface EventRSVP {
+  event_id: string;
+  user_id: string;
+  status: RsvpStatus;
+  created_at: string;
+  user?: User;
+}
+
+// RA monitor / keep-in-touch
+export type FlagSource = 'low_mood' | 'self_report' | 'ra_observation';
+
+export type FlagStatus = 'open' | 'acknowledged' | 'resolved';
+
+export type FlagSeverity = 'low' | 'medium' | 'high';
+
+export interface ResidentFlag {
+  id: string;
+  resident_id: string;
+  ra_id?: string;
+  source: FlagSource;
+  severity: FlagSeverity;
+  status: FlagStatus;
+  note?: string;
+  created_at: string;
+  resolved_at?: string;
+  resident?: User;
+}
+
+export interface RANote {
+  id: string;
+  resident_id: string;
+  ra_id: string;
+  note: string;
+  created_at: string;
+}
+
+export interface UserPushToken {
+  user_id: string;
+  push_token: string;
+  platform?: string;
+  updated_at: string;
+}
+
 // Announcement Types
-export type TargetAudience = 'all' | 'campus' | 'residence_hall';
+export type TargetAudience = 'all' | 'campus' | 'residence_hall' | 'floor' | 'group';
 
 export interface Announcement {
   id: string;
