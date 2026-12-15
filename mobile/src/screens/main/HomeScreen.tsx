@@ -21,7 +21,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 
-import { Card, GradientBackground, SchoolBadge, formatClassTime } from '../../components';
+import { Card, GradientBackground, SchoolBadge, SchoolWatermark, formatClassTime } from '../../components';
 import { useCurrentUser, useProfiles, useRoles } from '../../api/profile';
 import { useMySchool } from '../../api/tenant';
 import { useAnnouncementsFeed } from '../../api/announcements';
@@ -133,6 +133,7 @@ export function HomeScreen() {
       end={{ x: 1, y: 1 }}
       style={styles.hallCard}
     >
+      {!!school.data && <SchoolWatermark school={school.data} color={theme.text.accent} />}
       <View style={styles.row}>
         <Building size={28} color={theme.text.accent} />
         <View style={{ flex: 1 }}>
@@ -389,7 +390,7 @@ const styles = StyleSheet.create({
   userButton: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   greeting: { fontSize: fontSize.lg, fontWeight: fontWeight.medium },
 
-  hallCard: { borderRadius: borderRadius.card, padding: spacing.xl, marginBottom: spacing.md },
+  hallCard: { borderRadius: borderRadius.card, padding: spacing.xl, marginBottom: spacing.md, overflow: 'hidden' },
   hallName: { fontSize: fontSize.xl, fontWeight: fontWeight.bold },
   hallActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg },
   pill: {

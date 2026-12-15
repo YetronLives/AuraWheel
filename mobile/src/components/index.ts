@@ -6,7 +6,7 @@ export { StateView } from './StateView';
 export { ErrorBoundary } from './ErrorBoundary';
 export { OfflineBanner } from './OfflineBanner';
 export { ScreenHeader } from './ScreenHeader';
-export { SchoolBadge, schoolInitials } from './SchoolBadge';
+export { SchoolBadge, SchoolWatermark, schoolInitials } from './SchoolBadge';
 export {
   ClassFormModal,
   CLASS_COLORS,
