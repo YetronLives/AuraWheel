@@ -33,10 +33,12 @@ The app stops at launch with a clear message if the Supabase values are missing.
 Migrations in `supabase/migrations/` are the source of truth for the schema. `supabase/seed.sql` adds KSU demo data for local and branch databases.
 
 ```bash
-npm run db:start   # Postgres, Auth and the API in Docker
+npm run db:start   # the full Supabase stack in Docker
 npm run db:reset   # rebuild from migrations, then load the KSU seed
 npm run test:db    # pgTAP security and alert tests
 ```
+
+Studio runs at http://127.0.0.1:54323. Confirmation and password-reset emails land in the local mail viewer at http://127.0.0.1:54324.
 
 To point the app at the local stack, set `EXPO_PUBLIC_SUPABASE_URL` to `http://<your Mac's LAN IP>:54321` and the anon key from `supabase status`. Seeded accounts, all with the password `campaura-demo`, live at University Village, floor 2:
 

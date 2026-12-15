@@ -376,7 +376,9 @@ verify_jwt = false
 verify_jwt = false
 
 [analytics]
-enabled = true
+# Off locally: the Logflare container fails its health check with CLI 2.72 and blocks
+# `supabase start`. Turn on to use Studio's log explorer.
+enabled = false
 port = 54327
 # Configure one of the supported backends: `postgres`, `bigquery`.
 backend = "postgres"
