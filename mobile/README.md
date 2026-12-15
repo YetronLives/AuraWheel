@@ -1,225 +1,146 @@
-# Campaura Mobile App
+# Campaura
 
-Campaura (formerly AuraWheel) is a campus residence app: residents join their school and hall, connect with their RA, and get community groups, events, announcements, a campus map, their class schedule, and campus resources. Built with React Native and Expo.
+Campaura (formerly AuraWheel) is a residence-hall app. Residents join their school and hall, link to their RA, and get hall announcements, events, groups and chat, a campus map, their class schedule and campus resources. A lighter Wellbeing tab offers check-ins, calming activities and an AI assistant. RAs and housing staff get a resident monitor, duty logs, incident and maintenance reports, and recognition.
 
-## Features
+The first pilot is at Kennesaw State University (KSU), shipped through TestFlight. The app is multi-school: each school's data is kept separate by the database's row-level security.
 
-- **Community**: Hall announcements, events with RSVPs, groups and group chat
-- **RA connection**: Residents link to their RA, CA, or CC with a referral code
-- **Campus map**: Campus places, directions, and staff-added locations
-- **Class schedule**: Weekly schedule with map-linked class locations
-- **Campus resources**: Help lines and offices for the resident's campus
-- **Wellbeing**: Mood check-ins, calming activities, and an AI assistant
-- **Staff tools**: Resident monitor, community stats, duty and rounds, concern reports, maintenance, recognition
+## Stack
 
-## Tech Stack
+- Expo SDK 58 (React Native 0.88, React 19), TypeScript
+- React Navigation, TanStack Query for server data, Zustand for UI state
+- Supabase: Postgres with row-level security, Auth, Realtime, Edge Functions (Deno)
+- Expo push notifications, Sentry crash reporting (optional), EAS Build and Update
 
-- **Frontend**: React Native + Expo
-- **Navigation**: React Navigation
-- **State Management**: Zustand
-- **Backend**: Supabase (PostgreSQL, Auth, Realtime)
-- **AI**: OpenAI GPT-4o mini (via Supabase Edge Functions)
-- **Styling**: React Native StyleSheet
+## Requirements
 
-## Getting Started
+- Node 24 LTS (Expo SDK 58 supports Node 22.13+, 24.3+ and 26+; Node 25 is not supported)
+- [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) and Docker, for the local database
+- [EAS CLI](https://docs.expo.dev/eas/) (`npm i -g eas-cli`), for builds
 
-### Prerequisites
-
-- Node.js 18+
-- npm or yarn
-- Expo CLI
-- iOS Simulator (Mac) or Android Emulator
-- Supabase account
-
-### Installation
-
-1. Install dependencies:
-   ```bash
-   npm install
-   ```
-
-2. Create a `.env` file from the example:
-   ```bash
-   cp .env.example .env
-   ```
-
-3. Add your Supabase credentials to `.env`:
-   ```
-   EXPO_PUBLIC_SUPABASE_URL=your-supabase-url
-   EXPO_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
-   ```
-
-4. Set up the database (migrations in `supabase/migrations/` are the source of truth):
-   ```bash
-   supabase link --project-ref your-project-ref
-   supabase db push
-   ```
-
-5. Deploy the AI Edge Function:
-   ```bash
-   supabase functions deploy ai-chat
-   ```
-
-6. Set OpenAI API key in Supabase:
-   ```bash
-   supabase secrets set OPENAI_API_KEY=your-key
-   ```
-
-### Running the App
+## Getting started
 
 ```bash
-# Start the development server
-npm start
-
-# Run on iOS
-npm run ios
-
-# Run on Android
-npm run android
-
-# Run on web
-npm run web
+cd mobile
+npm install
+cp .env.example .env   # then fill in the Supabase URL and anon key
+npm start              # scan the QR code with Expo Go
 ```
 
-## Project Structure
+The app stops at launch with a clear message if the Supabase values are missing. Expo Go covers most of the app. Push notifications need a real build (see [Release](#release)).
+
+## Local database
+
+Migrations in `supabase/migrations/` are the source of truth for the schema. `supabase/seed.sql` adds KSU demo data for local and branch databases.
+
+```bash
+npm run db:start   # Postgres, Auth and the API in Docker
+npm run db:reset   # rebuild from migrations, then load the KSU seed
+npm run test:db    # pgTAP security and alert tests
+```
+
+To point the app at the local stack, set `EXPO_PUBLIC_SUPABASE_URL` to `http://<your Mac's LAN IP>:54321` and the anon key from `supabase status`. Seeded accounts, all with the password `campaura-demo`, live at University Village, floor 2:
+
+| Account | Role |
+| --- | --- |
+| demo.student@students.kennesaw.edu | Student linked to the RA |
+| demo.resident@students.kennesaw.edu | Student linked to the RA (has an open RA alert) |
+| demo.ra@kennesaw.edu | RA for the floor |
+| demo.admin@kennesaw.edu | Housing admin |
+
+The seed never runs on `supabase db push`. Don't pass `--include-seed` to the pilot project.
+
+## Hosted project setup
+
+One-time setup for the pilot Supabase project:
+
+```bash
+supabase link --project-ref <project-ref>
+npm run db:push                                   # apply migrations
+supabase functions deploy                         # ai-chat, delete-account, send-push
+supabase secrets set OPENAI_API_KEY=<key>         # used by ai-chat
+supabase secrets set EXPO_ACCESS_TOKEN=<token>    # optional: only if Expo push security is on
+npm run db:types                                  # regenerate src/types/database.ts after schema changes
+```
+
+Then, in the Supabase dashboard:
+
+- **Push fan-out:** in the SQL editor run `select vault.create_secret('https://<project-ref>.supabase.co', 'project_url');`. New announcements and events then notify the right residents from the database. Until it's set, the app triggers the send itself.
+- **Auth > URL configuration:** add `campaura://**` to the redirect URLs. Add `exp://**` too while testing email links in Expo Go. Keep "Confirm email" on.
+
+## Checks
+
+```bash
+npm run typecheck   # tsc
+npm run lint        # ESLint (eslint-config-expo)
+npm test            # Jest: sign-in, auth links, deep links, schedule, errors, components
+npm run test:db     # pgTAP: tries to break the security rules, checks RA alerts
+```
+
+GitHub Actions (`.github/workflows/mobile.yml`) runs all of these on every push and pull request that touches `mobile/`. It also bundles the app for iOS to catch missing modules.
+
+## Release
+
+Build settings live in `app.config.ts`, which layers per-environment values over `app.json`, and in `eas.json`. Each build profile (`development`, `preview`, `production`) reads its own EAS environment and publishes updates to its own channel.
+
+1. **Create the EAS project.** Run `eas login`, then `eas init`. Copy the project ID it prints into `app.json` under `expo.extra.eas.projectId`, or set `EAS_PROJECT_ID`. This also turns on over-the-air updates.
+2. **Add environment variables** for each environment (`development`, `preview`, `production`), for example:
+   ```bash
+   eas env:create --environment production --name EXPO_PUBLIC_SUPABASE_URL --value https://<ref>.supabase.co --visibility plaintext
+   eas env:create --environment production --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value <anon key> --visibility plaintext
+   eas env:create --environment production --name GOOGLE_MAPS_ANDROID_API_KEY --value <key> --visibility secret
+   ```
+   Optional: `EXPO_PUBLIC_SENTRY_DSN`, plus `SENTRY_ORG`, `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN` to upload source maps. Also optional: `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_TERMS_URL` and `EXPO_PUBLIC_SUPPORT_EMAIL`. iOS uses Apple Maps, so it needs no Maps key.
+3. **Build and send to TestFlight:**
+   ```bash
+   eas build --profile production --platform ios
+   eas submit --platform ios      # prompts for the App Store Connect app the first time
+   ```
+   Then add pilot testers in App Store Connect under TestFlight.
+4. **Ship JavaScript-only fixes** without a new build: `eas update --channel production --message "..."`. Builds only take updates made for the same app `version`. Bump `version` in `app.json` whenever native code or config changes.
+
+`preview` makes an internal-distribution build for testing on registered devices. `development` makes a simulator build against the development environment. To use a development client instead, `npx expo install expo-dev-client` and set `"developmentClient": true` on that profile. Note this makes `npm start` open development builds rather than Expo Go.
+
+App icons come from `scripts/generate-icons.py` (`python3 scripts/generate-icons.py`, needs Pillow).
+
+## Deep links
+
+| Link | Opens |
+| --- | --- |
+| `campaura://home`, `community`, `wellbeing`, `resources` | Main tabs |
+| `campaura://events`, `groups`, `schedule`, `map`, `check-in`, `profile`, `privacy` | That screen |
+| `campaura://auth/confirmed`, `campaura://auth/reset-password` | Email confirmation and password reset links from Supabase Auth |
+
+## Project layout
 
 ```
 mobile/
+├── App.tsx                 # providers, navigation container, deep links
+├── app.json, app.config.ts # Expo config (static, then per-environment)
+├── eas.json                # build profiles
 ├── src/
-│   ├── components/     # Reusable UI components
-│   ├── constants/      # Colors, theme, app constants
-│   ├── hooks/          # Custom React hooks
-│   ├── navigation/     # Navigation setup
-│   ├── screens/        # Screen components
-│   │   ├── admin/      # Admin screens
-│   │   ├── activities/ # Wellness activity screens
-│   │   ├── auth/       # Authentication screens
-│   │   ├── main/       # Main app screens
-│   │   ├── onboarding/ # Onboarding flow
-│   │   └── social/     # Social feature screens
-│   ├── services/       # API services, Supabase client
-│   ├── store/          # Zustand state management
-│   ├── types/          # TypeScript types
-│   └── utils/          # Helper functions
+│   ├── api/                # Supabase client and per-feature queries and mutations
+│   ├── components/         # shared UI
+│   ├── constants/          # theme, colors, app constants
+│   ├── hooks/              # notifications and other shared hooks
+│   ├── lib/                # monitoring and local notifications
+│   ├── navigation/         # navigators, route types, deep-link config
+│   ├── screens/            # auth, onboarding, main, social, activities, admin
+│   ├── store/              # Zustand: UI preferences and session
+│   └── types/              # generated database types and app types
 ├── supabase/
-│   ├── config.toml     # Supabase CLI config (local dev stack)
-│   ├── migrations/     # Database schema, applied in order
-│   └── functions/      # Supabase Edge Functions (Deno)
-└── assets/             # Images, fonts
+│   ├── migrations/         # schema, applied in order
+│   ├── functions/          # ai-chat, delete-account, send-push
+│   ├── tests/database/     # pgTAP tests
+│   └── seed.sql            # KSU demo data (local only)
+├── docs/                   # data retention and RA data-visibility policies
+└── scripts/                # icon generator
 ```
 
-## Testing
+## Policies
 
-```bash
-# Run all tests
-npm test
-
-# Run tests in watch mode
-npm run test:watch
-
-# Run tests with coverage
-npm run test:coverage
-
-# TypeScript type checking
-npm run lint
-```
-
-## Deployment
-
-### Prerequisites
-
-1. Install EAS CLI globally:
-   ```bash
-   npm install -g eas-cli
-   ```
-
-2. Log in to your Expo account:
-   ```bash
-   eas login
-   ```
-
-3. Configure your project:
-   ```bash
-   eas build:configure
-   ```
-
-### iOS (App Store)
-
-1. Configure Apple Developer credentials:
-   - Update `app.json` with your bundle identifier
-   - Update `eas.json` with your Apple ID and team ID
-   - Set up App Store Connect app ID
-
-2. Build for production:
-   ```bash
-   npm run build:ios
-   # Or directly: eas build --platform ios --profile production
-   ```
-
-3. Submit to App Store:
-   ```bash
-   npm run submit:ios
-   # Or directly: eas submit --platform ios
-   ```
-
-### Android (Play Store)
-
-1. Configure Google Play credentials:
-   - Create a service account in Google Cloud Console
-   - Download the JSON key and save as `google-services.json`
-   - Update `eas.json` with the path to your service account key
-
-2. Build for production:
-   ```bash
-   npm run build:android
-   # Or directly: eas build --platform android --profile production
-   ```
-
-3. Submit to Play Store:
-   ```bash
-   npm run submit:android
-   # Or directly: eas submit --platform android
-   ```
-
-### Build for Both Platforms
-
-```bash
-npm run build:all
-# Or directly: eas build --platform all --profile production
-```
-
-### Preview/Internal Testing Builds
-
-For testing with internal testers before production:
-```bash
-eas build --profile preview --platform all
-```
-
-### Development Builds
-
-For development with Expo Dev Client:
-```bash
-eas build --profile development --platform ios
-eas build --profile development --platform android
-```
-
-## Environment Variables
-
-Required environment variables (set in `.env`):
-
-```
-EXPO_PUBLIC_SUPABASE_URL=your-supabase-project-url
-EXPO_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
-EXPO_PUBLIC_PROJECT_ID=your-expo-project-id
-```
-
-## Design
-
-The app maintains the original Figma design with:
-- Pink/purple/blue gradient color scheme
-- Rounded cards (24px radius)
-- Backdrop blur effects
-- Light and dark mode support
+- [Data retention](docs/data-retention.md): what is kept, for how long, and what account deletion removes
+- [RA data visibility](docs/ra-data-visibility.md): who can see check-ins, alerts and notes
+- [Staff dashboard spec](../STAFF_DASHBOARD_SPEC.md): handoff for the planned web dashboard
 
 ## License
 
