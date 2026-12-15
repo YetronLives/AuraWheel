@@ -26,13 +26,22 @@
         "backgroundColor": "#f9a8d4"
       },
       "package": "com.campaura.app",
-      "versionCode": 1
+      "versionCode": 1,
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-secure-store",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
       [
         "expo-notifications",
         {
@@ -43,13 +52,19 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Campaura needs access to your photos so you can add a poster image to campus events."
+          "photosPermission": "Campaura needs access to your photos so you can add a poster image to campus events.",
+          "cameraPermission": false,
+          "microphonePermission": false
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Campaura uses your location to show where you are on the campus map and help you find nearby resources."
+          "locationWhenInUsePermission": "Campaura uses your location to show where you are on the campus map and help you find nearby resources.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "locationFullAccuracyPermission": false,
+          "motionUsagePermission": false
         }
       ],
       "@react-native-community/datetimepicker",
