@@ -1,333 +1,242 @@
-import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  RefreshControl,
-} from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Alert, RefreshControl, SectionList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { ArrowLeft, Users, Clock, MapPin, Plus } from 'lucide-react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { BookOpen, Building2, Clock, MapPin, Plus, Sparkles, Users } from 'lucide-react-native';
 
-import { GradientBackground, Button, Card } from '../../components';
-import { useAppStore, useAuthStore } from '../../store';
-import { supabase } from '../../services/supabase';
-import { 
-  fontSize, 
-  fontWeight, 
-  spacing, 
-  borderRadius,
-  lightTheme, 
-  darkTheme,
-  colors,
-  gradients,
-} from '../../constants';
-import { RootStackParamList } from '../../navigation/AppNavigator';
-import { StudyGroup } from '../../types';
+import { Button, Card, GradientBackground, ScreenHeader, StateView } from '../../components';
+import { useAppStore } from '../../store';
+import { groupStatus, type GroupListItem, useGroups, useJoinGroup, useLeaveGroup } from '../../api/groups';
+import { useRoles } from '../../api/profile';
+import { errorMessage } from '../../api/errors';
+import { borderRadius, colors, darkTheme, fontSize, fontWeight, lightTheme, spacing } from '../../constants';
+import type { GroupType } from '../../types';
 
-// Sample data - would come from database in production
-const SAMPLE_GROUPS: StudyGroup[] = [
-  {
-    id: '1',
-    name: 'IT Study Group',
-    major: 'Information Technology',
-    description: 'Weekly study sessions for IT majors',
-    location: 'Library, Room 204',
-    next_meeting_time: 'Wed, 7:00 PM',
-    member_count: 48,
-    group_type: 'study',
-    is_official: false,
-    created_by: '',
-    created_at: '',
-    updated_at: '',
-  },
-  {
-    id: '2',
-    name: 'Nursing Study Group',
-    major: 'Nursing',
-    description: 'Study group for nursing students',
-    location: 'Health Sciences Building',
-    next_meeting_time: 'Thu, 6:30 PM',
-    member_count: 67,
-    group_type: 'study',
-    is_official: false,
-    created_by: '',
-    created_at: '',
-    updated_at: '',
-  },
-  {
-    id: '3',
-    name: 'CJ Study Group',
-    major: 'Criminal Justice',
-    description: 'CJ majors study together',
-    location: 'Student Center, Room 301',
-    next_meeting_time: 'Tue, 5:00 PM',
-    member_count: 52,
-    group_type: 'study',
-    is_official: false,
-    created_by: '',
-    created_at: '',
-    updated_at: '',
-  },
-  {
-    id: '4',
-    name: 'Business Admin',
-    major: 'Business Administration',
-    description: 'Business students unite!',
-    location: 'Coles College Building',
-    next_meeting_time: 'Mon, 7:30 PM',
-    member_count: 91,
-    group_type: 'study',
-    is_official: false,
-    created_by: '',
-    created_at: '',
-    updated_at: '',
-  },
-  {
-    id: '5',
-    name: 'Psychology Group',
-    major: 'Psychology',
-    description: 'Psych majors study sessions',
-    location: 'Social Sciences Building',
-    next_meeting_time: 'Fri, 4:00 PM',
-    member_count: 73,
-    group_type: 'study',
-    is_official: false,
-    created_by: '',
-    created_at: '',
-    updated_at: '',
-  },
+type Filter = 'all' | GroupType;
+
+const FILTERS: { value: Filter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'residence', label: 'Residence' },
+  { value: 'study', label: 'Study' },
+  { value: 'interest', label: 'Interest' },
 ];
 
-const GROUP_GRADIENTS = [
-  gradients.wellness.mood.light,
-  gradients.wellness.sleep.light,
-  gradients.wellness.social.light,
-  gradients.wellness.energy.light,
-  gradients.wellness.focus.light,
-];
+const TYPE_ICON = { residence: Building2, study: BookOpen, interest: Sparkles } as const;
 
 export function StudyBuddiesScreen() {
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const navigation = useNavigation();
   const darkMode = useAppStore((state) => state.darkMode);
-  const { joinedGroups, joinGroup, leaveGroup } = useAppStore();
   const theme = darkMode ? darkTheme : lightTheme;
+  const { isStaffView } = useRoles();
 
-  const [groups, setGroups] = useState<StudyGroup[]>(SAMPLE_GROUPS);
-  const [refreshing, setRefreshing] = useState(false);
+  const groups = useGroups();
+  const join = useJoinGroup();
+  const leave = useLeaveGroup();
+  const [filter, setFilter] = useState<Filter>('all');
 
-  const onRefresh = async () => {
-    setRefreshing(true);
-    // Fetch groups from database
-    try {
-      const { data } = await supabase.from('study_groups').select('*');
-      if (data && data.length > 0) {
-        setGroups(data);
-      }
-    } catch (error) {
-      console.error('Error fetching groups:', error);
-    }
-    setRefreshing(false);
-  };
+  const sections = useMemo(() => {
+    const visible = (groups.data ?? []).filter((g) => filter === 'all' || g.group_type === filter);
+    const mine = visible.filter((g) => g.my_role && groupStatus(g) === 'approved');
+    const requests = visible.filter((g) => groupStatus(g) !== 'approved');
+    const discover = visible.filter((g) => !g.my_role && groupStatus(g) === 'approved');
+    return [
+      { title: 'Your groups', data: mine },
+      { title: isStaffView ? 'Requests' : 'Your requests', data: requests },
+      { title: 'Discover', data: discover },
+    ].filter((s) => s.data.length > 0);
+  }, [groups.data, filter, isStaffView]);
 
-  const handleJoinLeave = (groupId: string) => {
-    if (joinedGroups.includes(groupId)) {
-      leaveGroup(groupId);
-    } else {
-      joinGroup(groupId);
-    }
-  };
+  const handleLeave = (group: GroupListItem) =>
+    Alert.alert('Leave group', `Leave ${group.name}?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Leave',
+        style: 'destructive',
+        onPress: () => leave.mutate(group.id, { onError: (err) => Alert.alert('Could not leave', errorMessage(err)) }),
+      },
+    ]);
 
-  const handleOpenChat = (groupId: string, groupName: string) => {
-    navigation.navigate('GroupChat', { groupId, groupName });
+  const handleJoin = (group: GroupListItem) =>
+    join.mutate(group.id, { onError: (err) => Alert.alert('Could not join', errorMessage(err)) });
+
+  const renderGroup = ({ item: group }: { item: GroupListItem }) => {
+    const status = groupStatus(group);
+    const Icon = TYPE_ICON[group.group_type ?? 'study'];
+    return (
+      <Card variant="default" padding="md" style={styles.groupCard}>
+        <View style={styles.groupHeader}>
+          <View style={[styles.typeIcon, { backgroundColor: theme.background.secondary }]}>
+            <Icon size={18} color={theme.text.accent} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.groupName, { color: theme.text.primary }]}>{group.name}</Text>
+            {!!group.major && <Text style={[styles.groupMeta, { color: theme.text.secondary }]}>{group.major}</Text>}
+          </View>
+          {group.is_official && (
+            <View style={[styles.badge, { backgroundColor: theme.text.accent }]}>
+              <Text style={styles.badgeText}>Official</Text>
+            </View>
+          )}
+          {status !== 'approved' && (
+            <View style={[styles.badge, { backgroundColor: status === 'pending' ? colors.yellow[500] : colors.red[500] }]}>
+              <Text style={styles.badgeText}>{status === 'pending' ? 'Pending' : 'Declined'}</Text>
+            </View>
+          )}
+        </View>
+
+        {!!group.description && (
+          <Text style={[styles.description, { color: theme.text.secondary }]} numberOfLines={3}>
+            {group.description}
+          </Text>
+        )}
+
+        <View style={styles.statsRow}>
+          <View style={styles.stat}>
+            <Users size={14} color={theme.text.accent} />
+            <Text style={[styles.statText, { color: theme.text.secondary }]}>
+              {group.member_count} member{group.member_count === 1 ? '' : 's'}
+            </Text>
+          </View>
+          {!!group.location && (
+            <View style={styles.stat}>
+              <MapPin size={14} color={theme.text.accent} />
+              <Text style={[styles.statText, { color: theme.text.secondary }]} numberOfLines={1}>
+                {group.location}
+              </Text>
+            </View>
+          )}
+          {!!group.next_meeting_time && (
+            <View style={styles.stat}>
+              <Clock size={14} color={theme.text.accent} />
+              <Text style={[styles.statText, { color: theme.text.secondary }]}>{group.next_meeting_time}</Text>
+            </View>
+          )}
+        </View>
+
+        {status === 'approved' && (
+          <View style={styles.actions}>
+            {group.my_role ? (
+              <>
+                <Button
+                  title="Open chat"
+                  size="sm"
+                  style={styles.actionButton}
+                  onPress={() => navigation.navigate('GroupChat', { groupId: group.id, groupName: group.name })}
+                />
+                {group.my_role !== 'owner' && (
+                  <Button title="Leave" size="sm" variant="outline" style={styles.actionButton} onPress={() => handleLeave(group)} />
+                )}
+              </>
+            ) : (
+              <Button title="Join" size="sm" style={styles.actionButton} onPress={() => handleJoin(group)} />
+            )}
+          </View>
+        )}
+        {status === 'pending' && (
+          <Text style={[styles.pendingNote, { color: theme.text.muted }]}>
+            {isStaffView ? 'Waiting for review in Group requests.' : 'Staff will review your request soon.'}
+          </Text>
+        )}
+      </Card>
+    );
   };
 
   return (
     <GradientBackground>
-      <SafeAreaView style={styles.container}>
-        {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
-            <ArrowLeft size={24} color={theme.text.primary} />
-          </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: theme.text.primary }]}>
-            Study Buddies
-          </Text>
-          <TouchableOpacity onPress={() => navigation.navigate('RequestGroup')}>
-            <Plus size={24} color={theme.text.accent} />
-          </TouchableOpacity>
-        </View>
-
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <ScreenHeader
+          title="Groups"
+          right={
+            <TouchableOpacity onPress={() => navigation.navigate('RequestGroup')} accessibilityRole="button" accessibilityLabel="Request a new group">
+              <Plus size={24} color={theme.text.accent} />
+            </TouchableOpacity>
           }
-        >
-          <Text style={[styles.subtitle, { color: theme.text.secondary }]}>
-            Find study partners in your major and connect with fellow students.
-          </Text>
+        />
 
-          {/* Groups List */}
-          {groups.map((group, index) => {
-            const gradient = darkMode
-              ? Object.values(gradients.wellness)[index % 5].dark
-              : GROUP_GRADIENTS[index % GROUP_GRADIENTS.length];
-            const isJoined = joinedGroups.includes(group.id);
-
+        <View style={styles.filters}>
+          {FILTERS.map((f) => {
+            const active = f.value === filter;
             return (
-              <Card key={group.id} variant="default" padding="none" style={styles.groupCard}>
-                <LinearGradient
-                  colors={gradient}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.groupHeader}
-                >
-                  <Text style={styles.groupMajor}>{group.major}</Text>
-                </LinearGradient>
-                
-                <View style={styles.groupContent}>
-                  <View style={styles.groupStats}>
-                    <View style={styles.statRow}>
-                      <Users size={16} color={theme.text.accent} />
-                      <Text style={[styles.statText, { color: theme.text.secondary }]}>
-                        {group.member_count} members
-                      </Text>
-                    </View>
-                    <View style={styles.statRow}>
-                      <Clock size={16} color={theme.text.accent} />
-                      <Text style={[styles.statText, { color: theme.text.secondary }]}>
-                        {group.next_meeting_time}
-                      </Text>
-                    </View>
-                    <View style={styles.statRow}>
-                      <MapPin size={16} color={theme.text.accent} />
-                      <Text style={[styles.statText, { color: theme.text.secondary }]}>
-                        {group.location}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.groupActions}>
-                    <Button
-                      title={isJoined ? 'Leave' : 'Join'}
-                      onPress={() => handleJoinLeave(group.id)}
-                      variant={isJoined ? 'outline' : 'primary'}
-                      size="sm"
-                      style={styles.actionButton}
-                    />
-                    {isJoined && (
-                      <Button
-                        title="Chat"
-                        onPress={() => handleOpenChat(group.id, group.major ?? group.name)}
-                        variant="secondary"
-                        size="sm"
-                        style={styles.actionButton}
-                      />
-                    )}
-                  </View>
-                </View>
-              </Card>
+              <TouchableOpacity
+                key={f.value}
+                onPress={() => setFilter(f.value)}
+                style={[styles.filterChip, { backgroundColor: active ? theme.text.accent : theme.background.card }]}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+              >
+                <Text style={[styles.filterText, { color: active ? colors.white : theme.text.secondary }]}>{f.label}</Text>
+              </TouchableOpacity>
             );
           })}
+        </View>
 
-          {/* Request New Group */}
-          <TouchableOpacity onPress={() => navigation.navigate('RequestGroup')}>
-            <Card variant="default" padding="lg" style={styles.requestCard}>
-              <Plus size={32} color={theme.text.accent} />
-              <Text style={[styles.requestTitle, { color: theme.text.primary }]}>
-                Request a New Group
-              </Text>
-              <Text style={[styles.requestText, { color: theme.text.secondary }]}>
-                Don't see your major? Request a new study group!
-              </Text>
-            </Card>
-          </TouchableOpacity>
-        </ScrollView>
+        {groups.isLoading ? (
+          <StateView loading />
+        ) : groups.isError ? (
+          <StateView title="Couldn't load groups" message={errorMessage(groups.error)} actionLabel="Try again" onAction={() => groups.refetch()} />
+        ) : (
+          <SectionList
+            sections={sections}
+            keyExtractor={(g) => g.id}
+            renderItem={renderGroup}
+            renderSectionHeader={({ section }) => (
+              <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>{section.title}</Text>
+            )}
+            stickySectionHeadersEnabled={false}
+            contentContainerStyle={styles.listContent}
+            refreshControl={<RefreshControl refreshing={groups.isRefetching} onRefresh={() => void groups.refetch()} />}
+            ListEmptyComponent={
+              <StateView
+                title="No groups yet"
+                message="Start one for your floor, your major, or something you love."
+                actionLabel="Request a group"
+                onAction={() => navigation.navigate('RequestGroup')}
+              />
+            }
+            ListFooterComponent={
+              sections.length > 0 ? (
+                <TouchableOpacity onPress={() => navigation.navigate('RequestGroup')} accessibilityRole="button">
+                  <Card variant="default" padding="lg" style={styles.requestCard}>
+                    <Plus size={28} color={theme.text.accent} />
+                    <Text style={[styles.requestTitle, { color: theme.text.primary }]}>Request a new group</Text>
+                    <Text style={[styles.requestText, { color: theme.text.secondary }]}>
+                      Don't see what you're looking for? Staff review new groups before they go live.
+                    </Text>
+                  </Card>
+                </TouchableOpacity>
+              ) : undefined
+            }
+          />
+        )}
       </SafeAreaView>
     </GradientBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: spacing.xl,
-  },
-  headerTitle: {
-    fontSize: fontSize.lg,
-    fontWeight: fontWeight.semibold,
-  },
-  scrollContent: {
-    padding: spacing.xl,
-    paddingTop: 0,
-    paddingBottom: 100,
-  },
-  subtitle: {
-    fontSize: fontSize.base,
-    marginBottom: spacing.xl,
-    lineHeight: 24,
-  },
-  groupCard: {
-    marginBottom: spacing.lg,
-    overflow: 'hidden',
-  },
-  groupHeader: {
-    padding: spacing.md,
-  },
-  groupMajor: {
-    fontSize: fontSize.md,
-    fontWeight: fontWeight.semibold,
-    color: colors.white,
-  },
-  groupContent: {
-    padding: spacing.md,
-  },
-  groupStats: {
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  statRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  statText: {
-    fontSize: fontSize.sm,
-  },
-  groupActions: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  actionButton: {
-    flex: 1,
-  },
-  requestCard: {
-    alignItems: 'center',
-    borderStyle: 'dashed',
-    borderWidth: 2,
-    borderColor: colors.gray[300],
-  },
-  requestTitle: {
-    fontSize: fontSize.md,
-    fontWeight: fontWeight.semibold,
-    marginTop: spacing.md,
-    marginBottom: spacing.xs,
-  },
-  requestText: {
-    fontSize: fontSize.sm,
-    textAlign: 'center',
-  },
+  container: { flex: 1 },
+  filters: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.xl, marginBottom: spacing.md },
+  filterChip: { paddingVertical: spacing.xs + 2, paddingHorizontal: spacing.md, borderRadius: borderRadius.pill },
+  filterText: { fontSize: fontSize.sm, fontWeight: fontWeight.medium },
+  listContent: { paddingHorizontal: spacing.xl, paddingBottom: 120, flexGrow: 1 },
+  sectionTitle: { fontSize: fontSize.lg, fontWeight: fontWeight.semibold, marginTop: spacing.md, marginBottom: spacing.sm },
+  groupCard: { marginBottom: spacing.md },
+  groupHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  typeIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  groupName: { fontSize: fontSize.md, fontWeight: fontWeight.semibold },
+  groupMeta: { fontSize: fontSize.sm, marginTop: 2 },
+  badge: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: borderRadius.pill },
+  badgeText: { color: colors.white, fontSize: fontSize.xs, fontWeight: fontWeight.semibold },
+  description: { fontSize: fontSize.sm, lineHeight: 20, marginTop: spacing.sm },
+  statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, marginTop: spacing.sm },
+  stat: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, maxWidth: '100%' },
+  statText: { fontSize: fontSize.sm },
+  actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  actionButton: { flex: 1 },
+  pendingNote: { fontSize: fontSize.sm, marginTop: spacing.sm, fontStyle: 'italic' },
+  requestCard: { alignItems: 'center', marginTop: spacing.sm },
+  requestTitle: { fontSize: fontSize.md, fontWeight: fontWeight.semibold, marginTop: spacing.sm },
+  requestText: { fontSize: fontSize.sm, textAlign: 'center', marginTop: spacing.xs },
 });
 
 export default StudyBuddiesScreen;

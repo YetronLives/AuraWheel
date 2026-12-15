@@ -20,9 +20,12 @@ import * as Location from 'expo-location';
 import { ArrowLeft, MapPin, Clock, Phone, Navigation, Plus, X } from 'lucide-react-native';
 
 import { GradientBackground, Card } from '../../components';
-import { useAppStore, useAuthStore } from '../../store';
-import { fetchCampusPlaces, createCampusPlace } from '../../services/residenceLife';
-import { CampusPlace, Campus, PlaceCategory } from '../../types';
+import { useAppStore } from '../../store';
+import { useRoles } from '../../api/profile';
+import { useCampusPlaces, useCampusResources, useCreateCampusPlace } from '../../api/campus';
+import { campusRegion, useCampuses, useDefaultCampus, type MapRegion } from '../../api/tenant';
+import { errorMessage } from '../../api/errors';
+import type { CampusPlace, PlaceCategory } from '../../types';
 import {
   fontSize,
   fontWeight,
@@ -31,12 +34,12 @@ import {
   lightTheme,
   darkTheme,
   colors,
-  CAMPUS_REGIONS,
   PLACE_CATEGORY_META,
   PLACE_CATEGORIES,
 } from '../../constants';
 
-const CAMPUSES: Campus[] = ['Marietta', 'Kennesaw'];
+// Shown only until the school's campus has coordinates.
+const FALLBACK_REGION: MapRegion = { latitude: 39.5, longitude: -98.35, latitudeDelta: 30, longitudeDelta: 30 };
 
 interface PlaceForm {
   name: string;
@@ -59,15 +62,24 @@ const emptyForm: PlaceForm = {
 export function CampusMapScreen() {
   const navigation = useNavigation();
   const darkMode = useAppStore((state) => state.darkMode);
-  const { user, isStaffView } = useAuthStore();
+  const { isStaffView: canEdit } = useRoles();
   const theme = darkMode ? darkTheme : lightTheme;
-  const canEdit = isStaffView();
 
   const mapRef = useRef<MapView>(null);
 
-  const [campus, setCampus] = useState<Campus>(user?.campus ?? 'Marietta');
-  const [places, setPlaces] = useState<CampusPlace[]>([]);
-  const [loading, setLoading] = useState(true);
+  const campuses = useCampuses();
+  const defaultCampus = useDefaultCampus();
+  const [selectedCampusId, setSelectedCampusId] = useState<string | null>(null);
+  const campusId = selectedCampusId ?? defaultCampus?.id ?? null;
+  const campus = campuses.data?.find((c) => c.id === campusId) ?? null;
+  const region = campusRegion(campus) ?? FALLBACK_REGION;
+
+  const placesQuery = useCampusPlaces(campusId);
+  const places = placesQuery.data ?? [];
+  const loading = placesQuery.isLoading;
+  const createPlace = useCreateCampusPlace();
+  const resources = useCampusResources();
+  const campusSafety = resources.data?.find((r) => r.is_emergency && r.category === 'safety' && r.phone);
   const [activeCategories, setActiveCategories] = useState<Set<PlaceCategory>>(
     () => new Set(PLACE_CATEGORIES)
   );
@@ -77,24 +89,13 @@ export function CampusMapScreen() {
   const [addMode, setAddMode] = useState(false);
   const [draftCoord, setDraftCoord] = useState<{ latitude: number; longitude: number } | null>(null);
   const [form, setForm] = useState<PlaceForm>(emptyForm);
-  const [submitting, setSubmitting] = useState(false);
-
-  const loadPlaces = React.useCallback(() => {
-    setLoading(true);
-    fetchCampusPlaces(campus)
-      .then(setPlaces)
-      .catch((err) => console.error('Error loading campus places:', err))
-      .finally(() => setLoading(false));
-  }, [campus]);
-
-  useEffect(() => {
-    loadPlaces();
-  }, [loadPlaces]);
+  const submitting = createPlace.isPending;
 
   // Re-center the map whenever the campus changes.
   useEffect(() => {
-    mapRef.current?.animateToRegion(CAMPUS_REGIONS[campus], 500);
-  }, [campus]);
+    mapRef.current?.animateToRegion(region, 500);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [campus?.id, campus?.latitude, campus?.longitude]);
 
   // Request location permission once for the "you are here" dot.
   useEffect(() => {
@@ -168,12 +169,12 @@ export function CampusMapScreen() {
     Alert.alert('Error', 'Could not open directions.');
   };
 
-  const handleSelectCampus = (next: Campus) => {
-    if (next === campus) return;
+  const handleSelectCampus = (next: string) => {
+    if (next === campusId) return;
     // Leaving add mode when switching campuses avoids placing a pin on the
     // wrong campus.
     setAddMode(false);
-    setCampus(next);
+    setSelectedCampusId(next);
   };
 
   const startAddMode = () => {
@@ -193,29 +194,24 @@ export function CampusMapScreen() {
 
   const submitNewPlace = async () => {
     if (!form.name.trim() || !draftCoord) return;
-    setSubmitting(true);
     try {
-      await createCampusPlace({
+      await createPlace.mutateAsync({
         name: form.name.trim(),
         category: form.category,
-        description: form.description.trim() || undefined,
-        address: form.address.trim() || undefined,
-        phone: form.phone.trim() || undefined,
-        hours: form.hours.trim() || undefined,
+        description: form.description.trim() || null,
+        address: form.address.trim() || null,
+        phone: form.phone.trim() || null,
+        hours: form.hours.trim() || null,
         latitude: draftCoord.latitude,
         longitude: draftCoord.longitude,
-        campus,
-        school: user?.school,
+        campus_id: campusId,
         is_active: true,
       });
       setDraftCoord(null);
       setForm(emptyForm);
-      loadPlaces();
       Alert.alert('Location added', 'The new location is now on the map.');
-    } catch (err: any) {
-      Alert.alert('Could not add location', err?.message ?? 'Please try again.');
-    } finally {
-      setSubmitting(false);
+    } catch (err) {
+      Alert.alert('Could not add location', errorMessage(err));
     }
   };
 
@@ -237,17 +233,20 @@ export function CampusMapScreen() {
         </View>
 
         {/* Campus switcher */}
+        {(campuses.data?.length ?? 0) > 1 && (
         <View style={[styles.segment, { backgroundColor: theme.background.card }]}>
-          {CAMPUSES.map((c) => {
-            const active = c === campus;
+          {campuses.data!.map((c) => {
+            const active = c.id === campusId;
             return (
               <TouchableOpacity
-                key={c}
+                key={c.id}
                 style={[
                   styles.segmentItem,
                   active && { backgroundColor: theme.text.accent },
                 ]}
-                onPress={() => handleSelectCampus(c)}
+                onPress={() => handleSelectCampus(c.id)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
               >
                 <Text
                   style={[
@@ -255,12 +254,13 @@ export function CampusMapScreen() {
                     { color: active ? colors.white : theme.text.secondary },
                   ]}
                 >
-                  {c}
+                  {c.name}
                 </Text>
               </TouchableOpacity>
             );
           })}
         </View>
+        )}
 
         {/* Category filters */}
         <ScrollView
@@ -304,7 +304,7 @@ export function CampusMapScreen() {
           <MapView
             ref={mapRef}
             style={StyleSheet.absoluteFill}
-            initialRegion={CAMPUS_REGIONS[campus]}
+            initialRegion={region}
             showsUserLocation={locationGranted}
             showsMyLocationButton={locationGranted}
             onPress={(e) => handleMapPress(e.nativeEvent.coordinate)}
@@ -365,7 +365,7 @@ export function CampusMapScreen() {
           showsVerticalScrollIndicator={false}
         >
           <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>
-            {campus} Campus Places
+            {campus ? `${campus.name} places` : 'Campus places'}
           </Text>
 
           {loading && (
@@ -453,14 +453,16 @@ export function CampusMapScreen() {
               <TouchableOpacity onPress={() => handlePhoneCall('911')}>
                 <Text style={[styles.emergencyPhone, { color: colors.red[500] }]}>911</Text>
               </TouchableOpacity>
-              <Text style={[styles.emergencyText, { color: theme.text.secondary }]}>
-                {' '}or Campus Police:{' '}
-              </Text>
-              <TouchableOpacity onPress={() => handlePhoneCall('(470) 578-6666')}>
-                <Text style={[styles.emergencyPhone, { color: colors.red[500] }]}>
-                  (470) 578-6666
-                </Text>
-              </TouchableOpacity>
+              {!!campusSafety?.phone && (
+                <>
+                  <Text style={[styles.emergencyText, { color: theme.text.secondary }]}>
+                    {' '}or {campusSafety.title}:{' '}
+                  </Text>
+                  <TouchableOpacity onPress={() => handlePhoneCall(campusSafety.phone!)}>
+                    <Text style={[styles.emergencyPhone, { color: colors.red[500] }]}>{campusSafety.phone}</Text>
+                  </TouchableOpacity>
+                </>
+              )}
             </View>
           </Card>
         </ScrollView>

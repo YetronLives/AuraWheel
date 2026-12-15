@@ -22,7 +22,8 @@ interface InputProps {
   secureTextEntry?: boolean;
   keyboardType?: 'default' | 'email-address' | 'numeric' | 'phone-pad';
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
-  autoComplete?: 'email' | 'password' | 'name' | 'off';
+  autoComplete?: 'email' | 'password' | 'new-password' | 'name' | 'off';
+  accessibilityLabel?: string;
   autoFocus?: boolean;
   multiline?: boolean;
   numberOfLines?: number;
@@ -57,6 +58,7 @@ export function Input({
   rightIcon,
   onFocus,
   onBlur,
+  accessibilityLabel,
 }: InputProps) {
   const darkMode = useAppStore((state) => state.darkMode);
   const theme = darkMode ? darkTheme : lightTheme;
@@ -110,6 +112,8 @@ export function Input({
           editable={editable}
           onFocus={handleFocus}
           onBlur={handleBlur}
+          accessibilityLabel={accessibilityLabel ?? label?.replace(/\s*\*$/, '') ?? placeholder}
+          accessibilityHint={error}
           style={[
             styles.input,
             { color: theme.text.primary },
@@ -123,6 +127,8 @@ export function Input({
           <TouchableOpacity
             onPress={() => setShowPassword(!showPassword)}
             style={styles.rightIcon}
+            accessibilityRole="button"
+            accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
           >
             {showPassword ? (
               <EyeOff size={20} color={theme.text.muted} />

@@ -19,7 +19,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 import { GradientBackground, Button } from '../../components';
 import { useAppStore } from '../../store';
-import { supabase } from '../../services/supabase';
+import { supabase } from '../../api/supabase';
 import { 
   fontSize, 
   fontWeight, 
@@ -30,7 +30,7 @@ import {
   colors,
   gradients,
 } from '../../constants';
-import { RootStackParamList } from '../../navigation/AppNavigator';
+import type { RootStackParamList } from '../../navigation/types';
 import { AIMessage } from '../../types';
 
 interface AssistantReply {

@@ -1,314 +1,209 @@
-import React, { useEffect, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Image,
-} from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Linking, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Music, FileText, MapPin, Users, Play, ExternalLink, Calendar, Clock, ChevronRight } from 'lucide-react-native';
+import { AlertTriangle, ExternalLink, LifeBuoy, Mail, MapPin, Phone } from 'lucide-react-native';
 
-import { GradientBackground, Card } from '../../components';
-import { useAppStore, useAuthStore } from '../../store';
-import { fetchCampusPlaces } from '../../services/residenceLife';
-import { fetchClassSchedule } from '../../services/schedule';
-import { CampusPlace } from '../../types';
-import { 
-  fontSize, 
-  fontWeight, 
-  spacing, 
+import { Card, GradientBackground, StateView } from '../../components';
+import { useAppStore } from '../../store';
+import { useCampusPlaces, useCampusResources } from '../../api/campus';
+import { useDefaultCampus } from '../../api/tenant';
+import { errorMessage } from '../../api/errors';
+import {
   borderRadius,
-  lightTheme, 
-  darkTheme,
   colors,
-  DAYS_OF_WEEK,
+  darkTheme,
+  fontSize,
+  fontWeight,
+  lightTheme,
+  PLACE_CATEGORY_META,
+  spacing,
 } from '../../constants';
-import { RootStackParamList } from '../../navigation/AppNavigator';
+import type { CampusResource, ResourceCategory } from '../../types';
 
-type Tab = 'schedule' | 'campus' | 'community' | 'sounds' | 'articles';
+type Tab = 'support' | 'campus';
 
-const TODAY = DAYS_OF_WEEK[(new Date().getDay() + 6) % 7];
-
-const formatTime = (hhmm: string) => {
-  const [h, m] = (hhmm || '').split(':').map((n) => parseInt(n, 10));
-  const d = new Date();
-  d.setHours(h || 0, m || 0, 0, 0);
-  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const CATEGORY_LABELS: Record<ResourceCategory, string> = {
+  mental_health: 'Mental health',
+  medical: 'Medical',
+  safety: 'Safety',
+  academic: 'Academic',
+  financial: 'Financial',
+  housing: 'Housing',
+  it: 'Tech support',
+  dining: 'Dining',
+  transportation: 'Transportation',
+  other: 'Other',
 };
 
 export function ResourcesScreen() {
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const navigation = useNavigation();
   const darkMode = useAppStore((state) => state.darkMode);
-  const classSchedule = useAppStore((state) => state.classSchedule);
-  const setClassSchedule = useAppStore((state) => state.setClassSchedule);
-  const { user } = useAuthStore();
   const theme = darkMode ? darkTheme : lightTheme;
-  
-  const [activeTab, setActiveTab] = useState<Tab>('schedule');
-  const [campusPlaces, setCampusPlaces] = useState<CampusPlace[]>([]);
+  const [tab, setTab] = useState<Tab>('support');
 
-  useEffect(() => {
-    fetchCampusPlaces(user?.campus)
-      .then(setCampusPlaces)
-      .catch((err) => console.error('Error loading campus places:', err));
-  }, [user?.campus]);
+  const campus = useDefaultCampus();
+  const resources = useCampusResources();
+  const places = useCampusPlaces(campus?.id ?? null);
 
-  useEffect(() => {
-    if (!user) return;
-    fetchClassSchedule(user.id)
-      .then(setClassSchedule)
-      .catch((err) => console.error('Error loading schedule:', err));
-  }, [user?.id]);
-
-  const todayClasses = classSchedule
-    .filter((c) => c.days?.includes(TODAY))
-    .sort((a, b) => a.start_time.localeCompare(b.start_time));
-
-  const tabs: { id: Tab; label: string; icon: typeof Music }[] = [
-    { id: 'schedule', label: 'Schedule', icon: Calendar },
-    { id: 'campus', label: 'Campus', icon: MapPin },
-    { id: 'community', label: 'Community', icon: Users },
-    { id: 'sounds', label: 'Sounds', icon: Music },
-    { id: 'articles', label: 'Articles', icon: FileText },
-  ];
-
-  const sounds = [
-    { title: 'Rain Sounds', duration: '30 min', category: 'Nature' },
-    { title: 'Ocean Waves', duration: '45 min', category: 'Nature' },
-    { title: 'Meditation Music', duration: '20 min', category: 'Calm' },
-    { title: 'Study Focus', duration: '60 min', category: 'Focus' },
-  ];
-
-  const articles = [
-    { title: 'Managing Test Anxiety', readTime: '5 min', category: 'Stress' },
-    { title: 'Sleep Hygiene Tips', readTime: '7 min', category: 'Sleep' },
-    { title: 'Building Healthy Habits', readTime: '6 min', category: 'Wellness' },
-    { title: 'Mindfulness for Students', readTime: '8 min', category: 'Mental Health' },
-  ];
-
-  const communities = [
-    { name: 'Wellness Warriors', members: 234, activity: 'Active' },
-    { name: 'Mindful Students', members: 156, activity: 'Active' },
-    { name: 'Study Support', members: 89, activity: 'New' },
-    { name: 'Night Owls', members: 67, activity: 'Active' },
-  ];
-
-  const renderContent = () => {
-    switch (activeTab) {
-      case 'schedule':
-        return (
-          <View style={styles.listContainer}>
-            <TouchableOpacity onPress={() => navigation.navigate('Schedule')}>
-              <Card variant="gradient" padding="lg" style={styles.mapCard}>
-                <Calendar size={32} color={colors.white} />
-                <Text style={styles.mapTitle}>My Class Schedule</Text>
-                <Text style={styles.mapSubtitle}>Add your classes, times, and locations</Text>
-              </Card>
-            </TouchableOpacity>
-
-            <Text style={[styles.resourceName, { color: theme.text.purple }]}>
-              Today ({TODAY})
-            </Text>
-            {todayClasses.length === 0 ? (
-              <Card variant="default" padding="lg" style={styles.listCard}>
-                <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>
-                  No classes today. Tap above to manage your schedule.
-                </Text>
-              </Card>
-            ) : (
-              todayClasses.map((cls) => (
-                <Card key={cls.id} variant="default" padding="md" style={styles.listCard}>
-                  <View style={styles.scheduleRow}>
-                    <View
-                      style={[
-                        styles.scheduleStripe,
-                        { backgroundColor: cls.color || colors.purple[400] },
-                      ]}
-                    />
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.resourceName, { color: theme.text.primary }]}>
-                        {cls.name}
-                      </Text>
-                      <View style={styles.scheduleMeta}>
-                        <Clock size={14} color={theme.text.accent} />
-                        <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>
-                          {formatTime(cls.start_time)} - {formatTime(cls.end_time)}
-                        </Text>
-                      </View>
-                      {!!cls.location_text && (
-                        <View style={styles.scheduleMeta}>
-                          <MapPin size={14} color={theme.text.accent} />
-                          <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>
-                            {cls.location_text}
-                          </Text>
-                        </View>
-                      )}
-                    </View>
-                    <ChevronRight size={18} color={theme.text.muted} />
-                  </View>
-                </Card>
-              ))
-            )}
-          </View>
-        );
-
-      case 'sounds':
-        return (
-          <View style={styles.gridContainer}>
-            {sounds.map((sound, index) => (
-              <Card key={index} variant="default" padding="md" style={styles.gridCard}>
-                <View style={[styles.soundIcon, { backgroundColor: theme.background.card }]}>
-                  <Play size={24} color={theme.text.accent} />
-                </View>
-                <Text style={[styles.cardTitle, { color: theme.text.primary }]}>
-                  {sound.title}
-                </Text>
-                <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>
-                  {sound.duration} • {sound.category}
-                </Text>
-              </Card>
-            ))}
-          </View>
-        );
-      
-      case 'articles':
-        return (
-          <View style={styles.listContainer}>
-            {articles.map((article, index) => (
-              <Card key={index} variant="default" padding="md" style={styles.listCard} onPress={() => {}}>
-                <View style={styles.articleContent}>
-                  <View style={styles.articleText}>
-                    <Text style={[styles.cardTitle, { color: theme.text.primary }]}>
-                      {article.title}
-                    </Text>
-                    <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>
-                      {article.readTime} read • {article.category}
-                    </Text>
-                  </View>
-                  <ExternalLink size={20} color={theme.text.muted} />
-                </View>
-              </Card>
-            ))}
-          </View>
-        );
-      
-      case 'campus':
-        return (
-          <View style={styles.listContainer}>
-            <TouchableOpacity onPress={() => navigation.navigate('CampusMap')}>
-              <Card variant="gradient" padding="lg" style={styles.mapCard}>
-                <MapPin size={32} color={colors.white} />
-                <Text style={styles.mapTitle}>View Campus Map</Text>
-                <Text style={styles.mapSubtitle}>Find wellness resources near you</Text>
-              </Card>
-            </TouchableOpacity>
-            
-            {campusPlaces.map((place) => (
-              <Card key={place.id} variant="default" padding="md" style={styles.listCard}>
-                <Text style={[styles.resourceName, { color: theme.text.primary }]}>
-                  {place.name}
-                </Text>
-                {!!place.address && (
-                  <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>
-                    {place.address}
-                  </Text>
-                )}
-                {!!place.hours && (
-                  <Text style={[styles.resourceHours, { color: theme.text.accent }]}>
-                    {place.hours}
-                  </Text>
-                )}
-              </Card>
-            ))}
-          </View>
-        );
-      
-      case 'community':
-        return (
-          <View style={styles.listContainer}>
-            <TouchableOpacity onPress={() => navigation.navigate('StudyBuddies')}>
-              <Card variant="gradient" padding="lg" style={styles.mapCard}>
-                <Users size={32} color={colors.white} />
-                <Text style={styles.mapTitle}>Find Study Buddies</Text>
-                <Text style={styles.mapSubtitle}>Connect with students in your major</Text>
-              </Card>
-            </TouchableOpacity>
-            
-            {communities.map((community, index) => (
-              <Card key={index} variant="default" padding="md" style={styles.listCard}>
-                <View style={styles.communityHeader}>
-                  <Text style={[styles.resourceName, { color: theme.text.primary }]}>
-                    {community.name}
-                  </Text>
-                  <View style={[
-                    styles.activityBadge,
-                    { backgroundColor: community.activity === 'New' ? colors.green[100] : colors.blue[100] }
-                  ]}>
-                    <Text style={[
-                      styles.activityText,
-                      { color: community.activity === 'New' ? colors.green[600] : colors.blue[600] }
-                    ]}>
-                      {community.activity}
-                    </Text>
-                  </View>
-                </View>
-                <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>
-                  {community.members} members
-                </Text>
-              </Card>
-            ))}
-          </View>
-        );
+  const grouped = useMemo(() => {
+    const emergency = (resources.data ?? []).filter((r) => r.is_emergency);
+    const byCategory = new Map<ResourceCategory, CampusResource[]>();
+    for (const r of resources.data ?? []) {
+      if (r.is_emergency) continue;
+      byCategory.set(r.category, [...(byCategory.get(r.category) ?? []), r]);
     }
-  };
+    return { emergency, byCategory: [...byCategory.entries()] };
+  }, [resources.data]);
+
+  const action = (Icon: typeof Phone, label: string, onPress: () => void) => (
+    <TouchableOpacity
+      key={label}
+      onPress={onPress}
+      style={[styles.action, { backgroundColor: theme.background.card }]}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+    >
+      <Icon size={14} color={theme.text.accent} />
+      <Text style={[styles.actionText, { color: theme.text.accent }]} numberOfLines={1}>
+        {label}
+      </Text>
+    </TouchableOpacity>
+  );
+
+  const resourceCard = (r: CampusResource) => (
+    <Card key={r.id} variant="default" padding="md" style={styles.card}>
+      <Text style={[styles.cardTitle, { color: theme.text.primary }]}>{r.title}</Text>
+      {!!r.description && <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>{r.description}</Text>}
+      <View style={styles.actions}>
+        {!!r.phone && action(Phone, r.phone, () => Linking.openURL(`tel:${r.phone!.replace(/[^\d+]/g, '')}`))}
+        {!!r.email && action(Mail, 'Email', () => Linking.openURL(`mailto:${r.email}`))}
+        {!!r.url && action(ExternalLink, 'Website', () => Linking.openURL(r.url!))}
+      </View>
+    </Card>
+  );
+
+  const support = (
+    <>
+      <Card variant="default" padding="md" style={[styles.card, { borderColor: colors.red[300], borderWidth: 1 }]}>
+        <View style={styles.row}>
+          <AlertTriangle size={22} color={colors.red[500]} />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.cardTitle, { color: theme.text.primary }]}>In crisis or in danger?</Text>
+            <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>Call or text 988 any time. Call 911 in an emergency.</Text>
+          </View>
+        </View>
+        <View style={styles.actions}>
+          {action(Phone, 'Call 988', () => Linking.openURL('tel:988'))}
+          {action(Mail, 'Text 988', () => Linking.openURL('sms:988'))}
+          {action(Phone, 'Call 911', () => Linking.openURL('tel:911'))}
+        </View>
+      </Card>
+
+      {resources.isLoading && <StateView loading />}
+      {resources.isError && (
+        <StateView title="Couldn't load resources" message={errorMessage(resources.error)} actionLabel="Try again" onAction={() => resources.refetch()} />
+      )}
+      {resources.isSuccess && resources.data.length === 0 && (
+        <StateView title="No campus resources yet" message="Your housing team hasn't added support resources for your campus yet." />
+      )}
+
+      {grouped.emergency.length > 0 && (
+        <>
+          <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>Urgent help</Text>
+          {grouped.emergency.map(resourceCard)}
+        </>
+      )}
+      {grouped.byCategory.map(([category, list]) => (
+        <View key={category}>
+          <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>{CATEGORY_LABELS[category]}</Text>
+          {list.map(resourceCard)}
+        </View>
+      ))}
+    </>
+  );
+
+  const campusTab = (
+    <>
+      <TouchableOpacity onPress={() => navigation.navigate('CampusMap')} accessibilityRole="button">
+        <Card variant="gradient" padding="lg" style={styles.mapCard}>
+          <MapPin size={32} color={colors.white} />
+          <Text style={styles.mapTitle}>Open campus map</Text>
+          <Text style={styles.mapSubtitle}>{campus?.name ?? 'Find places around campus'}</Text>
+        </Card>
+      </TouchableOpacity>
+      {places.isLoading && <StateView loading />}
+      {places.isError && <StateView title="Couldn't load places" message={errorMessage(places.error)} actionLabel="Try again" onAction={() => places.refetch()} />}
+      {(places.data ?? []).map((place) => {
+        const meta = PLACE_CATEGORY_META[place.category];
+        return (
+          <Card key={place.id} variant="default" padding="md" style={styles.card}>
+            <View style={styles.row}>
+              <View style={[styles.dot, { backgroundColor: meta.color }]} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.cardTitle, { color: theme.text.primary }]}>{place.name}</Text>
+                <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>
+                  {[meta.label, place.address].filter(Boolean).join(' · ')}
+                </Text>
+                {!!place.hours && <Text style={[styles.cardMeta, { color: theme.text.accent }]}>{place.hours}</Text>}
+              </View>
+              {!!place.phone && (
+                <TouchableOpacity
+                  onPress={() => Linking.openURL(`tel:${place.phone!.replace(/[^\d+]/g, '')}`)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Call ${place.name}`}
+                  hitSlop={8}
+                >
+                  <Phone size={18} color={theme.text.accent} />
+                </TouchableOpacity>
+              )}
+            </View>
+          </Card>
+        );
+      })}
+    </>
+  );
+
+  const refreshing = resources.isRefetching || places.isRefetching;
 
   return (
     <GradientBackground>
       <SafeAreaView style={styles.container} edges={['top']}>
-        <Text style={[styles.title, { color: theme.text.primary }]}>Resources</Text>
-        
-        {/* Tabs - Horizontally scrollable */}
-        <ScrollView 
-          horizontal 
-          showsHorizontalScrollIndicator={false}
-          style={styles.tabScrollView}
-          contentContainerStyle={styles.tabContainer}
-        >
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
+        <Text style={[styles.title, { color: theme.text.primary }]} accessibilityRole="header">
+          Resources
+        </Text>
+        <View style={styles.tabs} accessibilityRole="tablist">
+          {([
+            ['support', 'Support', LifeBuoy],
+            ['campus', 'Campus', MapPin],
+          ] as const).map(([id, label, Icon]) => {
+            const active = tab === id;
             return (
               <TouchableOpacity
-                key={tab.id}
-                onPress={() => setActiveTab(tab.id)}
-                style={[
-                  styles.tab,
-                  { backgroundColor: isActive ? theme.text.accent : 'transparent' },
-                ]}
+                key={id}
+                onPress={() => setTab(id)}
+                style={[styles.tab, { backgroundColor: active ? theme.text.accent : theme.background.card }]}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
               >
-                <Icon size={18} color={isActive ? colors.white : theme.text.secondary} />
-                <Text
-                  style={[
-                    styles.tabText,
-                    { color: isActive ? colors.white : theme.text.secondary },
-                  ]}
-                >
-                  {tab.label}
-                </Text>
+                <Icon size={18} color={active ? colors.white : theme.text.secondary} />
+                <Text style={[styles.tabText, { color: active ? colors.white : theme.text.secondary }]}>{label}</Text>
               </TouchableOpacity>
             );
           })}
-        </ScrollView>
-
+        </View>
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => void (tab === 'support' ? resources.refetch() : places.refetch())}
+              tintColor={theme.text.accent}
+            />
+          }
         >
-          {renderContent()}
+          {tab === 'support' ? support : campusTab}
         </ScrollView>
       </SafeAreaView>
     </GradientBackground>
@@ -316,132 +211,40 @@ export function ResourcesScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  title: {
-    fontSize: fontSize.xxl,
-    fontWeight: fontWeight.bold,
-    paddingHorizontal: spacing.xl,
-    marginBottom: spacing.lg,
-  },
-  tabScrollView: {
-    flexGrow: 0,
-    marginBottom: spacing.lg,
-  },
-  tabContainer: {
-    flexDirection: 'row',
-    paddingHorizontal: spacing.lg,
-    gap: spacing.sm,
-    alignItems: 'center',
-  },
+  container: { flex: 1 },
+  title: { fontSize: fontSize.xxl, fontWeight: fontWeight.bold, paddingHorizontal: spacing.xl, marginBottom: spacing.lg },
+  tabs: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.xl, marginBottom: spacing.lg },
   tab: {
+    flex: 1,
     flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderRadius: borderRadius.pill,
-    gap: spacing.xs,
-  },
-  tabText: {
-    fontSize: fontSize.sm,
-    fontWeight: fontWeight.medium,
-  },
-  scrollContent: {
-    padding: spacing.xl,
-    paddingTop: 0,
-    paddingBottom: 120,
-  },
-  gridContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.md,
-  },
-  gridCard: {
-    width: '47%',
-  },
-  soundIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.md,
-  },
-  cardTitle: {
-    fontSize: fontSize.base,
-    fontWeight: fontWeight.medium,
-    marginBottom: spacing.xs,
-  },
-  cardMeta: {
-    fontSize: fontSize.sm,
-  },
-  listContainer: {
-    gap: spacing.md,
-  },
-  listCard: {},
-  articleContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  articleText: {
-    flex: 1,
-  },
-  mapCard: {
-    alignItems: 'center',
-    marginBottom: spacing.md,
-  },
-  mapTitle: {
-    color: colors.white,
-    fontSize: fontSize.lg,
-    fontWeight: fontWeight.semibold,
-    marginTop: spacing.md,
-  },
-  mapSubtitle: {
-    color: 'rgba(255, 255, 255, 0.8)',
-    fontSize: fontSize.sm,
-    marginTop: spacing.xs,
-  },
-  resourceName: {
-    fontSize: fontSize.md,
-    fontWeight: fontWeight.semibold,
-    marginBottom: spacing.xs,
-  },
-  resourceHours: {
-    fontSize: fontSize.sm,
-    marginTop: spacing.xs,
-  },
-  communityHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  activityBadge: {
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
     borderRadius: borderRadius.pill,
-  },
-  activityText: {
-    fontSize: fontSize.xs,
-    fontWeight: fontWeight.medium,
-  },
-  scheduleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  scheduleStripe: {
-    width: 5,
-    alignSelf: 'stretch',
-    borderRadius: 3,
-    minHeight: 40,
-  },
-  scheduleMeta: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: spacing.xs,
-    marginTop: 2,
   },
+  tabText: { fontSize: fontSize.sm, fontWeight: fontWeight.medium },
+  scrollContent: { padding: spacing.xl, paddingTop: 0, paddingBottom: 120 },
+  sectionTitle: { fontSize: fontSize.md, fontWeight: fontWeight.semibold, marginTop: spacing.lg, marginBottom: spacing.sm },
+  card: { marginBottom: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  cardTitle: { fontSize: fontSize.base, fontWeight: fontWeight.semibold },
+  cardMeta: { fontSize: fontSize.sm, marginTop: 2, lineHeight: 18 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
+  action: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.md,
+    borderRadius: borderRadius.pill,
+    maxWidth: '100%',
+  },
+  actionText: { fontSize: fontSize.sm, fontWeight: fontWeight.medium },
+  dot: { width: 12, height: 12, borderRadius: 6 },
+  mapCard: { alignItems: 'center', marginBottom: spacing.md },
+  mapTitle: { color: colors.white, fontSize: fontSize.lg, fontWeight: fontWeight.semibold, marginTop: spacing.md },
+  mapSubtitle: { color: 'rgba(255, 255, 255, 0.8)', fontSize: fontSize.sm, marginTop: spacing.xs },
 });
 
 export default ResourcesScreen;

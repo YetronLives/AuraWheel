@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -15,14 +15,12 @@ import { useNavigation } from '@react-navigation/native';
 import { ArrowLeft, Wrench, Plus, X } from 'lucide-react-native';
 
 import { GradientBackground, Card, Button, Input } from '../../components';
-import { useAppStore, useAuthStore } from '../../store';
-import {
-  fetchMaintenanceRequests,
-  createMaintenanceRequest,
-  updateMaintenanceStatus,
-} from '../../services/staffTools';
+import { useAppStore } from '../../store';
+import { useCurrentUser } from '../../api/profile';
+import { useCreateMaintenanceRequest, useMaintenanceRequests, useUpdateMaintenanceStatus } from '../../api/staff';
+import { errorMessage } from '../../api/errors';
 import { fontSize, fontWeight, spacing, lightTheme, darkTheme, colors } from '../../constants';
-import { MaintenanceRequest, MaintenancePriority, MaintenanceStatus } from '../../types';
+import type { MaintenanceRequest, MaintenancePriority, MaintenanceStatus } from '../../types';
 
 const PRIORITIES: { value: MaintenancePriority; label: string; color: string }[] = [
   { value: 'low', label: 'Low', color: colors.green[500] },
@@ -44,64 +42,41 @@ const statusLabel: Record<MaintenanceStatus, string> = {
 export function MaintenanceScreen() {
   const navigation = useNavigation();
   const darkMode = useAppStore((state) => state.darkMode);
-  const { user } = useAuthStore();
+  const user = useCurrentUser();
   const theme = darkMode ? darkTheme : lightTheme;
 
-  const [requests, setRequests] = useState<MaintenanceRequest[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const requestsQuery = useMaintenanceRequests();
+  const requests = requestsQuery.data ?? [];
+  const loading = requestsQuery.isLoading;
+  const refreshing = requestsQuery.isRefetching;
+  const onRefresh = () => void requestsQuery.refetch();
+  const createRequest = useCreateMaintenanceRequest();
+  const updateStatus = useUpdateMaintenanceStatus();
+  const saving = createRequest.isPending;
 
   const [showForm, setShowForm] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState('');
   const [priority, setPriority] = useState<MaintenancePriority>('medium');
-  const [saving, setSaving] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      const data = await fetchMaintenanceRequests();
-      setRequests(data);
-    } catch (err) {
-      console.error('Error loading maintenance requests:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
-  };
 
   const handleCreate = async () => {
-    if (!user || !title.trim()) return;
-    setSaving(true);
+    if (!title.trim()) return;
     try {
-      const created = await createMaintenanceRequest({
-        reported_by: user.id,
-        residence_hall_id: user.residence_hall_id,
-        title: title.trim(),
-        description: description.trim() || undefined,
-        location_text: location.trim() || undefined,
+      await createRequest.mutateAsync({
+        title,
+        description,
+        locationText: location,
         priority,
+        residenceHallId: user?.residence_hall_id ?? null,
       });
-      setRequests((prev) => [created, ...prev]);
       setTitle('');
       setDescription('');
       setLocation('');
       setPriority('medium');
       setShowForm(false);
     } catch (err) {
-      console.error('Error creating maintenance request:', err);
-      Alert.alert('Error', 'Could not submit this work order.');
-    } finally {
-      setSaving(false);
+      Alert.alert('Could not submit this work order', errorMessage(err));
     }
   };
 
@@ -115,17 +90,11 @@ export function MaintenanceScreen() {
     Alert.alert(req.title, 'Update status', [
       ...options.map((o) => ({
         text: o.label,
-        onPress: async () => {
-          try {
-            await updateMaintenanceStatus(req.id, o.status);
-            setRequests((prev) =>
-              prev.map((r) => (r.id === req.id ? { ...r, status: o.status } : r))
-            );
-          } catch (err) {
-            console.error('Error updating status:', err);
-            Alert.alert('Error', 'Could not update status.');
-          }
-        },
+        onPress: () =>
+          updateStatus.mutate(
+            { id: req.id, status: o.status },
+            { onError: (err) => Alert.alert('Could not update status', errorMessage(err)) }
+          ),
       })),
       { text: 'Close', style: 'cancel' as const },
     ]);

@@ -1,218 +1,266 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Image,
-} from 'react-native';
+import React, { useState } from 'react';
+import { Image, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
+import { LinearGradient } from 'expo-linear-gradient';
 import {
-  User as UserIcon,
-  Heart,
-  Sparkles,
+  Activity,
+  AlertTriangle,
+  Building,
   Calendar,
   ChevronRight,
+  ClipboardCheck,
+  Clock,
+  Heart,
+  Megaphone,
+  ShieldCheck,
+  Sparkles,
+  User as UserIcon,
   UserPlus,
   Users,
-  AlertTriangle,
-  Activity,
-  ShieldCheck,
-  ClipboardCheck,
+  type LucideIcon,
 } from 'lucide-react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 
-import { GradientBackground, Card } from '../../components';
-import { useAppStore, useAuthStore } from '../../store';
-import { supabase } from '../../services/supabase';
-import { fetchUpcomingEvents, fetchResidentEngagement, ResidentEngagement } from '../../services/residenceLife';
-import {
-  fontSize,
-  fontWeight,
-  spacing,
-  borderRadius,
-  lightTheme,
-  darkTheme,
-  colors,
-  gradients,
-} from '../../constants';
-import { RootStackParamList } from '../../navigation/AppNavigator';
-import { CampusEvent } from '../../types';
+import { Card, GradientBackground } from '../../components';
+import { useAppStore } from '../../store';
+import { useCurrentUser, useProfiles, useRoles } from '../../api/profile';
+import { useMySchool } from '../../api/tenant';
+import { useAnnouncementsFeed } from '../../api/announcements';
+import { useUpcomingEvents } from '../../api/events';
+import { classesToday, useClassSchedule } from '../../api/schedule';
+import { todaysMood, useRecentMoods } from '../../api/wellness';
+import { useStaffDashboardStats } from '../../api/staff';
+import { formatClassTime } from '../../components';
+import { borderRadius, colors, darkTheme, fontSize, fontWeight, gradients, lightTheme, spacing } from '../../constants';
 
-interface SchoolInfo {
-  name: string;
-  logo_url: string | null;
-  primary_color: string | null;
-}
+const formatEventDate = (iso: string) =>
+  new Date(iso).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+const timeAgo = (iso: string | null) => {
+  if (!iso) return '';
+  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (minutes < 60) return `${Math.max(minutes, 1)}m ago`;
+  if (minutes < 24 * 60) return `${Math.round(minutes / 60)}h ago`;
+  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+};
 
 export function HomeScreen() {
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const navigation = useNavigation();
   const darkMode = useAppStore((state) => state.darkMode);
-  const { currentWellness, moodLogs } = useAppStore();
-  const { user, isStaffView } = useAuthStore();
   const theme = darkMode ? darkTheme : lightTheme;
-  const isStaff = isStaffView();
+  const user = useCurrentUser();
+  const { isStaffView } = useRoles();
+  const school = useMySchool();
+  const [refreshing, setRefreshing] = useState(false);
 
-  const [schoolInfo, setSchoolInfo] = useState<SchoolInfo | null>(null);
-  const [events, setEvents] = useState<CampusEvent[]>([]);
-  const [engagement, setEngagement] = useState<ResidentEngagement | null>(null);
+  const announcements = useAnnouncementsFeed();
+  const events = useUpcomingEvents(3);
+  const schedule = useClassSchedule();
+  const moods = useRecentMoods();
+  const stats = useStaffDashboardStats(isStaffView);
+  const ra = useProfiles([user?.assigned_ra_id]);
+  const raProfile = user?.assigned_ra_id ? ra.data?.get(user.assigned_ra_id) : undefined;
 
-  const accentGradient = darkMode ? gradients.dark.accent : gradients.light.accent;
-  const cardGradient = darkMode ? gradients.dark.card : gradients.light.card;
+  const latestAnnouncements = announcements.data?.pages[0]?.slice(0, 2) ?? [];
+  const today = classesToday(schedule.data);
+  const checkedInToday = !!todaysMood(moods.data);
 
-  const hasLoggedMood = moodLogs && moodLogs.length > 0;
-  const moodScore = hasLoggedMood ? currentWellness?.mood_score ?? 0 : 0;
-  const isLinkedToRA = !!user?.assigned_ra_id;
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await Promise.allSettled([
+      announcements.refetch(),
+      events.refetch(),
+      schedule.refetch(),
+      moods.refetch(),
+      isStaffView ? stats.refetch() : Promise.resolve(),
+    ]);
+    setRefreshing(false);
+  };
 
-  useEffect(() => {
-    const fetchSchoolInfo = async () => {
-      if (!user?.school) return;
-      try {
-        const { data, error } = await supabase
-          .from('schools')
-          .select('name, logo_url, primary_color')
-          .ilike('name', `%${user.school}%`)
-          .single();
-        if (error) return;
-        if (data) setSchoolInfo(data);
-      } catch (err) {
-        console.error('Failed to fetch school info:', err);
-      }
-    };
-    fetchSchoolInfo();
-  }, [user?.school]);
+  const sectionHeader = (title: string, onSeeAll?: () => void) => (
+    <View style={styles.sectionHeader}>
+      <Text style={[styles.sectionTitle, { color: theme.text.purple }]} accessibilityRole="header">
+        {title}
+      </Text>
+      {onSeeAll && (
+        <TouchableOpacity onPress={onSeeAll} accessibilityRole="button" accessibilityLabel={`See all ${title}`}>
+          <Text style={[styles.seeAll, { color: theme.text.accent }]}>See all</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
 
-  const loadStaff = useCallback(async () => {
-    try {
-      setEngagement(await fetchResidentEngagement());
-    } catch (err) {
-      console.error('Error loading RA overview:', err);
-    }
-  }, []);
+  const linkCard = (Icon: LucideIcon, title: string, description: string, onPress: () => void) => (
+    <TouchableOpacity onPress={onPress} accessibilityRole="button">
+      <Card variant="default" padding="md" style={styles.listCard}>
+        <View style={styles.row}>
+          <View style={[styles.iconCircle, { backgroundColor: theme.background.card }]}>
+            <Icon size={20} color={theme.text.accent} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.cardTitle, { color: theme.text.primary }]}>{title}</Text>
+            <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>{description}</Text>
+          </View>
+          <ChevronRight size={20} color={theme.text.muted} />
+        </View>
+      </Card>
+    </TouchableOpacity>
+  );
 
-  const loadStudent = useCallback(async () => {
-    try {
-      const evts = await fetchUpcomingEvents();
-      setEvents(evts.slice(0, 2));
-    } catch (err) {
-      console.error('Error loading events:', err);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (isStaff) loadStaff();
-    else loadStudent();
-  }, [isStaff, loadStaff, loadStudent]);
-
-  const formatDate = (iso: string) =>
-    new Date(iso).toLocaleDateString(undefined, {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-    });
-
-  const renderHeader = () => (
+  const header = (
     <View style={styles.header}>
-      <View style={styles.schoolLogoContainer}>
-        {schoolInfo?.logo_url ? (
-          <Image source={{ uri: schoolInfo.logo_url }} style={styles.schoolLogo} resizeMode="contain" />
+      <View style={styles.logo}>
+        {school.data?.logo_url ? (
+          <Image source={{ uri: school.data.logo_url }} style={styles.logo} resizeMode="contain" accessibilityLabel={school.data.name} />
         ) : (
           <Sparkles size={32} color={theme.text.accent} />
         )}
       </View>
-      <TouchableOpacity onPress={() => navigation.navigate('Profile')} style={styles.userButton}>
-        <Text style={[styles.greeting, { color: theme.text.purple }]}>
-          Hi, {user?.name?.split(' ')[0] || 'Friend'}
-        </Text>
+      <TouchableOpacity
+        onPress={() => navigation.navigate('Profile')}
+        style={styles.userButton}
+        accessibilityRole="button"
+        accessibilityLabel="Open profile"
+      >
+        <Text style={[styles.greeting, { color: theme.text.purple }]}>Hi, {user?.name?.split(' ')[0] || 'there'}</Text>
         <UserIcon size={20} color={theme.text.accent} />
       </TouchableOpacity>
     </View>
   );
 
-  const renderStudent = () => (
-    <>
-      {/* Progress snapshot */}
-      <LinearGradient
-        colors={cardGradient}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.progressCard}
-      >
-        <View style={styles.progressRow}>
-          <View>
-            <Text style={[styles.progressLabel, { color: theme.text.secondary }]}>Today's mood</Text>
-            <Text style={[styles.progressValue, { color: theme.text.primary }]}>
-              {hasLoggedMood ? `${moodScore}%` : 'Not logged'}
-            </Text>
-            <Text style={[styles.progressHint, { color: theme.text.secondary }]}>
-              {hasLoggedMood ? 'Keep up your streak!' : 'Start with a quick check-in'}
-            </Text>
-          </View>
-          <Heart size={36} color={colors.pink[400]} />
+  const hallCard = (
+    <LinearGradient
+      colors={darkMode ? gradients.dark.card : gradients.light.card}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={styles.hallCard}
+    >
+      <View style={styles.row}>
+        <Building size={28} color={theme.text.accent} />
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.hallName, { color: theme.text.primary }]}>{user?.residence_hall ?? 'Your residence'}</Text>
+          <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>
+            {[school.data?.short_name ?? school.data?.name, user?.floor != null ? `Floor ${user.floor}` : null]
+              .filter(Boolean)
+              .join(' · ') || 'Set your hall in Profile'}
+          </Text>
         </View>
+      </View>
+      <View style={styles.hallActions}>
         <TouchableOpacity
-          style={[styles.primaryBtn, { backgroundColor: theme.background.cardSolid }]}
-          onPress={() => navigation.navigate('EmotionWheel')}
+          style={[styles.pill, { backgroundColor: theme.background.cardSolid }]}
+          onPress={() => navigation.navigate('MainTabs', { screen: 'Community' })}
+          accessibilityRole="button"
         >
-          <Text style={[styles.primaryBtnText, { color: theme.text.accent }]}>Check in now</Text>
+          <Users size={16} color={theme.text.accent} />
+          <Text style={[styles.pillText, { color: theme.text.accent }]}>Groups</Text>
         </TouchableOpacity>
-      </LinearGradient>
-
-      {/* My RA */}
-      <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>Your RA</Text>
-      <TouchableOpacity onPress={() => navigation.navigate('Profile')}>
-        <Card variant="default" padding="md" style={styles.raCard}>
-          <View style={styles.raRow}>
-            <View style={[styles.raIcon, { backgroundColor: theme.background.card }]}>
-              <UserPlus size={20} color={theme.text.accent} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.raTitle, { color: theme.text.primary }]}>
-                {isLinkedToRA ? "You're connected with your RA" : 'Connect with your RA'}
-              </Text>
-              <Text style={[styles.raDescription, { color: theme.text.secondary }]}>
-                {isLinkedToRA
-                  ? 'Your RA can support you and your community'
-                  : "Enter your RA's referral code to get connected"}
-              </Text>
-            </View>
-            <ChevronRight size={20} color={theme.text.muted} />
-          </View>
-        </Card>
-      </TouchableOpacity>
-
-      {/* Upcoming events */}
-      <View style={styles.sectionHeader}>
-        <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>Upcoming Events</Text>
-        <TouchableOpacity onPress={() => navigation.navigate('Events')}>
-          <Text style={[styles.seeAll, { color: theme.text.accent }]}>See all</Text>
+        <TouchableOpacity
+          style={[styles.pill, { backgroundColor: theme.background.cardSolid }]}
+          onPress={() => navigation.navigate('Events')}
+          accessibilityRole="button"
+        >
+          <Calendar size={16} color={theme.text.accent} />
+          <Text style={[styles.pillText, { color: theme.text.accent }]}>Events</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.pill, { backgroundColor: theme.background.cardSolid }]}
+          onPress={() => navigation.navigate('CampusMap')}
+          accessibilityRole="button"
+        >
+          <Building size={16} color={theme.text.accent} />
+          <Text style={[styles.pillText, { color: theme.text.accent }]}>Map</Text>
         </TouchableOpacity>
       </View>
-      {events.length === 0 ? (
-        <Card variant="default" padding="lg" style={styles.emptyCard}>
-          <Text style={[styles.emptyText, { color: theme.text.secondary }]}>
-            No upcoming events yet.
+    </LinearGradient>
+  );
+
+  const announcementsSection = (
+    <>
+      {sectionHeader('Announcements', () => navigation.navigate('MainTabs', { screen: 'Community' }))}
+      {latestAnnouncements.length === 0 ? (
+        <Card variant="default" padding="lg" style={styles.listCard}>
+          <Text style={[styles.empty, { color: theme.text.secondary }]}>
+            {announcements.isLoading ? 'Loading…' : 'No announcements from your hall yet.'}
           </Text>
         </Card>
       ) : (
-        events.map((event) => (
-          <TouchableOpacity key={event.id} onPress={() => navigation.navigate('Events')}>
-            <Card variant="default" padding="md" style={styles.eventCard}>
-              <View style={styles.eventRow}>
-                <View style={[styles.eventDate, { backgroundColor: theme.background.card }]}>
+        latestAnnouncements.map((a) => (
+          <TouchableOpacity
+            key={a.id}
+            onPress={() => navigation.navigate('MainTabs', { screen: 'Community' })}
+            accessibilityRole="button"
+          >
+            <Card variant="default" padding="md" style={styles.listCard}>
+              <View style={styles.row}>
+                <Megaphone size={18} color={theme.text.accent} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.cardTitle, { color: theme.text.primary }]} numberOfLines={1}>
+                    {a.title}
+                  </Text>
+                  <Text style={[styles.cardMeta, { color: theme.text.secondary }]} numberOfLines={2}>
+                    {a.content}
+                  </Text>
+                </View>
+                <Text style={[styles.time, { color: theme.text.muted }]}>{timeAgo(a.created_at)}</Text>
+              </View>
+            </Card>
+          </TouchableOpacity>
+        ))
+      )}
+    </>
+  );
+
+  const classesSection = (
+    <>
+      {sectionHeader("Today's classes", () => navigation.navigate('Schedule'))}
+      {today.length === 0 ? (
+        <Card variant="default" padding="md" style={styles.listCard}>
+          <Text style={[styles.empty, { color: theme.text.secondary }]}>
+            {schedule.data?.length ? 'No classes today.' : 'Add your classes to see them here.'}
+          </Text>
+        </Card>
+      ) : (
+        today.map((cls) => (
+          <Card key={cls.id} variant="default" padding="md" style={styles.listCard}>
+            <View style={styles.row}>
+              <View style={[styles.swatch, { backgroundColor: cls.color ?? colors.purple[400] }]} />
+              <Text style={[styles.cardTitle, { color: theme.text.primary, flex: 1 }]} numberOfLines={1}>
+                {cls.name}
+              </Text>
+              <Clock size={14} color={theme.text.muted} />
+              <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>{formatClassTime(cls.start_time)}</Text>
+            </View>
+          </Card>
+        ))
+      )}
+    </>
+  );
+
+  const eventsSection = (
+    <>
+      {sectionHeader('Upcoming events', () => navigation.navigate('Events'))}
+      {(events.data ?? []).length === 0 ? (
+        <Card variant="default" padding="md" style={styles.listCard}>
+          <Text style={[styles.empty, { color: theme.text.secondary }]}>
+            {events.isLoading ? 'Loading…' : 'No upcoming events yet.'}
+          </Text>
+        </Card>
+      ) : (
+        events.data!.map((event) => (
+          <TouchableOpacity key={event.id} onPress={() => navigation.navigate('Events')} accessibilityRole="button">
+            <Card variant="default" padding="md" style={styles.listCard}>
+              <View style={styles.row}>
+                <View style={[styles.iconCircle, { backgroundColor: theme.background.card }]}>
                   <Calendar size={18} color={theme.text.accent} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.eventTitle, { color: theme.text.primary }]} numberOfLines={1}>
+                  <Text style={[styles.cardTitle, { color: theme.text.primary }]} numberOfLines={1}>
                     {event.title}
                   </Text>
-                  <Text style={[styles.eventMeta, { color: theme.text.secondary }]} numberOfLines={1}>
-                    {formatDate(event.starts_at)}
+                  <Text style={[styles.cardMeta, { color: theme.text.secondary }]} numberOfLines={1}>
+                    {formatEventDate(event.starts_at)}
+                    {event.location_text ? ` · ${event.location_text}` : ''}
                   </Text>
                 </View>
                 <ChevronRight size={18} color={theme.text.muted} />
@@ -224,93 +272,31 @@ export function HomeScreen() {
     </>
   );
 
-  const renderStaff = () => (
+  const student = (
     <>
-      <LinearGradient
-        colors={accentGradient}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.staffCard}
-      >
-        <Text style={styles.staffTitle}>Your community at a glance</Text>
-        <View style={styles.staffStatsRow}>
-          <View style={styles.staffStat}>
-            <Users size={20} color={colors.white} />
-            <Text style={styles.staffStatValue}>{engagement?.residentCount ?? '—'}</Text>
-            <Text style={styles.staffStatLabel}>Residents</Text>
-          </View>
-          <View style={styles.staffStat}>
-            <AlertTriangle size={20} color={colors.white} />
-            <Text style={styles.staffStatValue}>{engagement?.openAlerts ?? '—'}</Text>
-            <Text style={styles.staffStatLabel}>Open alerts</Text>
-          </View>
-          <View style={styles.staffStat}>
-            <Activity size={20} color={colors.white} />
-            <Text style={styles.staffStatValue}>{engagement?.checkInsLast7d ?? '—'}</Text>
-            <Text style={styles.staffStatLabel}>Check-ins 7d</Text>
-          </View>
-        </View>
-      </LinearGradient>
+      {hallCard}
+      {announcementsSection}
+      {classesSection}
+      {eventsSection}
 
-      {/* Referral code */}
-      {!!user?.ra_referral_code && (
-        <Card variant="default" padding="lg" style={styles.codeCard}>
-          <Text style={[styles.codeLabel, { color: theme.text.secondary }]}>
-            Your resident referral code
-          </Text>
-          <Text style={[styles.codeValue, { color: theme.text.primary }]}>
-            {user.ra_referral_code}
-          </Text>
-          <Text style={[styles.codeHint, { color: theme.text.muted }]}>
-            Share with residents to link them to you. Manage it in Profile.
-          </Text>
-        </Card>
+      {sectionHeader('Your RA')}
+      {linkCard(
+        UserPlus,
+        raProfile ? raProfile.name : 'Connect with your RA',
+        raProfile ? `${raProfile.residence_hall ?? 'Your hall'} · Here to help with anything` : "Enter your RA's code in Profile",
+        () => navigation.navigate('Profile')
       )}
 
-      {/* Shortcuts */}
-      <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>Quick actions</Text>
-      <TouchableOpacity onPress={() => navigation.navigate('StaffTools')}>
-        <Card variant="default" padding="md" style={styles.raCard}>
-          <View style={styles.raRow}>
-            <View style={[styles.raIcon, { backgroundColor: theme.background.card }]}>
-              <ClipboardCheck size={20} color={theme.text.accent} />
-            </View>
+      <TouchableOpacity onPress={() => navigation.navigate('EmotionWheel')} accessibilityRole="button">
+        <Card variant="default" padding="md" style={[styles.listCard, { marginTop: spacing.lg }]}>
+          <View style={styles.row}>
+            <Heart size={22} color={colors.pink[400]} />
             <View style={{ flex: 1 }}>
-              <Text style={[styles.raTitle, { color: theme.text.primary }]}>Staff Tools</Text>
-              <Text style={[styles.raDescription, { color: theme.text.secondary }]}>
-                Duty rounds, concerns, work orders, recognition
+              <Text style={[styles.cardTitle, { color: theme.text.primary }]}>
+                {checkedInToday ? 'You checked in today' : 'How are you doing?'}
               </Text>
-            </View>
-            <ChevronRight size={20} color={theme.text.muted} />
-          </View>
-        </Card>
-      </TouchableOpacity>
-      <TouchableOpacity onPress={() => navigation.navigate('RAMonitor')}>
-        <Card variant="default" padding="md" style={styles.raCard}>
-          <View style={styles.raRow}>
-            <View style={[styles.raIcon, { backgroundColor: theme.background.card }]}>
-              <ShieldCheck size={20} color={theme.text.accent} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.raTitle, { color: theme.text.primary }]}>RA Monitor</Text>
-              <Text style={[styles.raDescription, { color: theme.text.secondary }]}>
-                Review alerts and check-in notes
-              </Text>
-            </View>
-            <ChevronRight size={20} color={theme.text.muted} />
-          </View>
-        </Card>
-      </TouchableOpacity>
-      <TouchableOpacity onPress={() => navigation.navigate('RAStats')}>
-        <Card variant="default" padding="md" style={styles.raCard}>
-          <View style={styles.raRow}>
-            <View style={[styles.raIcon, { backgroundColor: theme.background.card }]}>
-              <Activity size={20} color={theme.text.accent} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.raTitle, { color: theme.text.primary }]}>My Community Stats</Text>
-              <Text style={[styles.raDescription, { color: theme.text.secondary }]}>
-                Mood trends and engagement for your residents
+              <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>
+                {checkedInToday ? 'Check in again any time' : 'A 10-second check-in'}
               </Text>
             </View>
             <ChevronRight size={20} color={theme.text.muted} />
@@ -320,12 +306,74 @@ export function HomeScreen() {
     </>
   );
 
+  const staffStat = (Icon: LucideIcon, value: number | undefined, label: string) => (
+    <View style={styles.staffStat} accessible accessibilityLabel={`${label}: ${value ?? 'loading'}`}>
+      <Icon size={20} color={colors.white} />
+      <Text style={styles.staffStatValue}>{value ?? '—'}</Text>
+      <Text style={styles.staffStatLabel}>{label}</Text>
+    </View>
+  );
+
+  const staff = (
+    <>
+      <LinearGradient
+        colors={darkMode ? gradients.dark.accent : gradients.light.accent}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.staffCard}
+      >
+        <Text style={styles.staffTitle}>Your community at a glance</Text>
+        <View style={styles.staffStatsRow}>
+          {staffStat(Users, stats.data?.resident_count, 'Residents')}
+          {staffStat(AlertTriangle, stats.data?.open_flags, 'Open concerns')}
+          {staffStat(Activity, stats.data?.check_ins_7d, 'Check-ins 7d')}
+        </View>
+        {!!stats.data?.pending_group_requests && (
+          <TouchableOpacity
+            onPress={() => navigation.navigate('AdminGroups')}
+            style={styles.pendingBanner}
+            accessibilityRole="button"
+          >
+            <Text style={styles.pendingText}>
+              {stats.data.pending_group_requests} group request{stats.data.pending_group_requests === 1 ? '' : 's'} to review
+            </Text>
+            <ChevronRight size={16} color={colors.white} />
+          </TouchableOpacity>
+        )}
+      </LinearGradient>
+
+      {!!user?.ra_referral_code && (
+        <Card variant="default" padding="lg" style={styles.codeCard}>
+          <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>Your resident code</Text>
+          <Text style={[styles.codeValue, { color: theme.text.primary }]} selectable>
+            {user.ra_referral_code}
+          </Text>
+          <Text style={[styles.time, { color: theme.text.muted, textAlign: 'center' }]}>
+            Residents enter this to connect with you.
+          </Text>
+        </Card>
+      )}
+
+      {announcementsSection}
+      {eventsSection}
+
+      {sectionHeader('Staff tools')}
+      {linkCard(ClipboardCheck, 'Staff tools', 'Duty rounds, concerns, work orders, recognition', () => navigation.navigate('StaffTools'))}
+      {linkCard(ShieldCheck, 'Resident concerns', 'Review alerts and check-in notes', () => navigation.navigate('RAMonitor'))}
+      {linkCard(Activity, 'Community trends', 'Check-in trends for your residents', () => navigation.navigate('RAStats'))}
+    </>
+  );
+
   return (
     <GradientBackground>
       <SafeAreaView style={styles.container} edges={['top']}>
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          {renderHeader()}
-          {isStaff ? renderStaff() : renderStudent()}
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.accent} />}
+        >
+          {header}
+          {isStaffView ? staff : student}
         </ScrollView>
       </SafeAreaView>
     </GradientBackground>
@@ -335,54 +383,57 @@ export function HomeScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scrollContent: { padding: spacing.xl, paddingBottom: 100 },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.xl,
-  },
-  schoolLogoContainer: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  schoolLogo: { width: 48, height: 48 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.xl },
+  logo: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   userButton: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   greeting: { fontSize: fontSize.lg, fontWeight: fontWeight.medium },
 
-  progressCard: { borderRadius: borderRadius.card, padding: spacing.xl, marginBottom: spacing.xl },
-  progressRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.lg },
-  progressLabel: { fontSize: fontSize.sm },
-  progressValue: { fontSize: fontSize.xxl, fontWeight: fontWeight.bold, marginVertical: spacing.xs },
-  progressHint: { fontSize: fontSize.sm },
-  primaryBtn: { paddingVertical: spacing.md, borderRadius: borderRadius.button, alignItems: 'center' },
-  primaryBtnText: { fontSize: fontSize.base, fontWeight: fontWeight.semibold },
+  hallCard: { borderRadius: borderRadius.card, padding: spacing.xl, marginBottom: spacing.md },
+  hallName: { fontSize: fontSize.xl, fontWeight: fontWeight.bold },
+  hallActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: borderRadius.pill,
+  },
+  pillText: { fontSize: fontSize.sm, fontWeight: fontWeight.semibold },
 
-  sectionTitle: { fontSize: fontSize.lg, fontWeight: fontWeight.semibold, marginBottom: spacing.md },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.xl, marginBottom: spacing.md },
+  sectionTitle: { fontSize: fontSize.lg, fontWeight: fontWeight.semibold },
   seeAll: { fontSize: fontSize.sm, fontWeight: fontWeight.medium },
 
-  raCard: { marginBottom: spacing.sm },
-  raRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  raIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  raTitle: { fontSize: fontSize.base, fontWeight: fontWeight.semibold },
-  raDescription: { fontSize: fontSize.sm, marginTop: 2 },
+  listCard: { marginBottom: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  iconCircle: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  cardTitle: { fontSize: fontSize.base, fontWeight: fontWeight.semibold },
+  cardMeta: { fontSize: fontSize.sm, marginTop: 2 },
+  time: { fontSize: fontSize.xs },
+  empty: { fontSize: fontSize.base, textAlign: 'center' },
+  swatch: { width: 10, height: 10, borderRadius: 5 },
 
-  emptyCard: { alignItems: 'center' },
-  emptyText: { fontSize: fontSize.base, textAlign: 'center' },
-  eventCard: { marginBottom: spacing.sm },
-  eventRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  eventDate: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  eventTitle: { fontSize: fontSize.base, fontWeight: fontWeight.medium },
-  eventMeta: { fontSize: fontSize.xs, marginTop: 2 },
-
-  staffCard: { borderRadius: borderRadius.card, padding: spacing.xl, marginBottom: spacing.xl },
+  staffCard: { borderRadius: borderRadius.card, padding: spacing.xl, marginBottom: spacing.md },
   staffTitle: { fontSize: fontSize.lg, fontWeight: fontWeight.bold, color: colors.white, marginBottom: spacing.lg },
   staffStatsRow: { flexDirection: 'row', justifyContent: 'space-between' },
   staffStat: { alignItems: 'center', gap: spacing.xs, flex: 1 },
   staffStatValue: { fontSize: fontSize.xl, fontWeight: fontWeight.bold, color: colors.white },
   staffStatLabel: { fontSize: fontSize.xs, color: 'rgba(255,255,255,0.85)' },
+  pendingBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: spacing.lg,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: borderRadius.md,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+  },
+  pendingText: { color: colors.white, fontSize: fontSize.sm, fontWeight: fontWeight.semibold },
 
-  codeCard: { alignItems: 'center', marginBottom: spacing.xl },
-  codeLabel: { fontSize: fontSize.sm, marginBottom: spacing.xs },
-  codeValue: { fontSize: fontSize.xxl, fontWeight: fontWeight.bold, letterSpacing: 2 },
-  codeHint: { fontSize: fontSize.xs, textAlign: 'center', marginTop: spacing.xs },
+  codeCard: { alignItems: 'center', marginBottom: spacing.md },
+  codeValue: { fontSize: fontSize.xxl, fontWeight: fontWeight.bold, letterSpacing: 2, marginVertical: spacing.xs },
 });
 
 export default HomeScreen;

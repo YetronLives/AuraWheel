@@ -17,7 +17,8 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { GradientBackground, Card } from '../../components';
-import { useAppStore, useAuthStore } from '../../store';
+import { useAppStore } from '../../store';
+import { useRoles } from '../../api/profile';
 import {
   fontSize,
   fontWeight,
@@ -28,7 +29,7 @@ import {
   colors,
   gradients,
 } from '../../constants';
-import { RootStackParamList } from '../../navigation/AppNavigator';
+import type { RootStackParamList } from '../../navigation/types';
 
 type ToolItem = {
   title: string;
@@ -41,7 +42,7 @@ type ToolItem = {
 export function StaffToolsScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const darkMode = useAppStore((state) => state.darkMode);
-  const { roleLabel, isSupervisor } = useAuthStore();
+  const { roleLabel, isSupervisor } = useRoles();
   const theme = darkMode ? darkTheme : lightTheme;
   const accentGradient = darkMode ? gradients.dark.accent : gradients.light.accent;
 
@@ -93,7 +94,7 @@ export function StaffToolsScreen() {
     },
   ];
 
-  if (isSupervisor()) {
+  if (isSupervisor) {
     communityTools.push({
       title: 'Dashboard',
       description: 'Management and announcements',
@@ -144,7 +145,7 @@ export function StaffToolsScreen() {
           >
             <Text style={styles.welcomeText}>Your toolkit</Text>
             <Text style={styles.welcomeSubtext}>
-              Quick tools for {roleLabel()} duties — duty rounds, concerns, work orders, and recognition.
+              Quick tools for {roleLabel} duties — duty rounds, concerns, work orders, and recognition.
             </Text>
           </LinearGradient>
 

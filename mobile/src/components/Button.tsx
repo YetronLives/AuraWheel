@@ -11,9 +11,9 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useAppStore } from '../store';
-import { borderRadius, fontSize, fontWeight, spacing, shadows, lightTheme, darkTheme, gradients } from '../constants';
+import { borderRadius, colors, fontSize, fontWeight, spacing, shadows, lightTheme, darkTheme, gradients } from '../constants';
 
-type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost';
+type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 interface ButtonProps {
@@ -86,11 +86,13 @@ export function Button({
     }
   };
 
+  const onColor = variant === 'primary' || variant === 'danger';
+
   const renderContent = () => (
     <>
       {loading ? (
         <ActivityIndicator
-          color={variant === 'primary' ? '#fff' : theme.text.accent}
+          color={onColor ? '#fff' : theme.text.accent}
           size="small"
         />
       ) : (
@@ -101,7 +103,7 @@ export function Button({
               styles.text,
               {
                 fontSize: getTextSize(),
-                color: variant === 'primary' ? '#fff' : theme.text.accent,
+                color: onColor ? '#fff' : theme.text.accent,
                 marginLeft: icon && iconPosition === 'left' ? spacing.sm : 0,
                 marginRight: icon && iconPosition === 'right' ? spacing.sm : 0,
               },
@@ -127,6 +129,9 @@ export function Button({
         onPress={handlePress}
         disabled={disabled || loading}
         activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        accessibilityState={{ disabled: disabled || loading, busy: loading }}
         style={[fullWidth && styles.fullWidth, style]}
       >
         <LinearGradient
@@ -163,6 +168,10 @@ export function Button({
         return {
           backgroundColor: 'transparent',
         };
+      case 'danger':
+        return {
+          backgroundColor: colors.red[500],
+        };
       default:
         return {};
     }
@@ -173,6 +182,9 @@ export function Button({
       onPress={handlePress}
       disabled={disabled || loading}
       activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: disabled || loading, busy: loading }}
       style={[
         styles.button,
         getSizeStyles(),

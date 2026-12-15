@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -15,15 +15,16 @@ import { useNavigation } from '@react-navigation/native';
 import { ArrowLeft, AlertTriangle, Check, X, MessageSquarePlus, User as UserIcon } from 'lucide-react-native';
 
 import { GradientBackground, Card, Button, Input } from '../../components';
-import { useAppStore, useAuthStore } from '../../store';
+import { useAppStore } from '../../store';
 import {
-  fetchResidentFlags,
-  updateFlagStatus,
-  fetchMyResidents,
-  fetchRANotes,
-  addRANote,
-  ResidentFlagWithResident,
-} from '../../services/residenceLife';
+  type ResidentSummary,
+  useAddRANote,
+  useMyResidents,
+  useRANotes,
+  useResidentFlags,
+  useUpdateFlagStatus,
+} from '../../api/staff';
+import { errorMessage } from '../../api/errors';
 import {
   fontSize,
   fontWeight,
@@ -32,7 +33,7 @@ import {
   darkTheme,
   colors,
 } from '../../constants';
-import { User, RANote, FlagSeverity } from '../../types';
+import type { FlagSeverity } from '../../types';
 
 type Tab = 'flags' | 'residents';
 
@@ -42,83 +43,49 @@ const severityColor = (severity: FlagSeverity) =>
 export function RAMonitorScreen() {
   const navigation = useNavigation();
   const darkMode = useAppStore((state) => state.darkMode);
-  const { user } = useAuthStore();
   const theme = darkMode ? darkTheme : lightTheme;
 
   const [tab, setTab] = useState<Tab>('flags');
-  const [flags, setFlags] = useState<ResidentFlagWithResident[]>([]);
-  const [residents, setResidents] = useState<User[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const flagsQuery = useResidentFlags('open');
+  const residentsQuery = useMyResidents();
+  const flags = flagsQuery.data ?? [];
+  const residents = residentsQuery.data ?? [];
+  const loading = flagsQuery.isLoading || residentsQuery.isLoading;
+  const refreshing = flagsQuery.isRefetching || residentsQuery.isRefetching;
+  const onRefresh = () => {
+    void flagsQuery.refetch();
+    void residentsQuery.refetch();
+  };
+  const updateFlag = useUpdateFlagStatus();
 
-  const [selectedResident, setSelectedResident] = useState<User | null>(null);
-  const [notes, setNotes] = useState<RANote[]>([]);
+  const [selectedResident, setSelectedResident] = useState<ResidentSummary | null>(null);
+  const notes = useRANotes(selectedResident?.id ?? null).data ?? [];
+  const addNote = useAddRANote();
+  const savingNote = addNote.isPending;
   const [noteText, setNoteText] = useState('');
-  const [savingNote, setSavingNote] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      const [openFlags, myResidents] = await Promise.all([
-        fetchResidentFlags('open'),
-        fetchMyResidents(),
-      ]);
-      setFlags(openFlags);
-      setResidents(myResidents);
-    } catch (err) {
-      console.error('Error loading RA monitor data:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const handleFlagAction = (flagId: string, status: 'acknowledged' | 'resolved') =>
+    updateFlag.mutate(
+      { flagId, status },
+      { onError: (err) => Alert.alert('Could not update the concern', errorMessage(err)) }
+    );
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
-  };
-
-  const handleFlagAction = async (flagId: string, status: 'acknowledged' | 'resolved') => {
-    try {
-      await updateFlagStatus(flagId, status, user?.id);
-      setFlags((prev) => prev.filter((f) => f.id !== flagId));
-    } catch (err) {
-      console.error('Error updating flag:', err);
-      Alert.alert('Error', 'Could not update the flag.');
-    }
-  };
-
-  const openResident = async (resident: User) => {
+  const openResident = (resident: ResidentSummary) => {
     setSelectedResident(resident);
     setNoteText('');
-    try {
-      const residentNotes = await fetchRANotes(resident.id);
-      setNotes(residentNotes);
-    } catch (err) {
-      console.error('Error loading notes:', err);
-      setNotes([]);
-    }
   };
 
   const handleAddNote = async () => {
-    if (!user || !selectedResident || !noteText.trim()) return;
-    setSavingNote(true);
+    if (!selectedResident || !noteText.trim()) return;
     try {
-      const note = await addRANote(selectedResident.id, user.id, noteText.trim());
-      setNotes((prev) => [note, ...prev]);
+      await addNote.mutateAsync({ residentId: selectedResident.id, note: noteText });
       setNoteText('');
     } catch (err) {
-      console.error('Error adding note:', err);
-      Alert.alert('Error', 'Could not save the note.');
-    } finally {
-      setSavingNote(false);
+      Alert.alert('Could not save the note', errorMessage(err));
     }
   };
 
-  const residentLabel = (r?: User) => {
+  const residentLabel = (r?: Pick<ResidentSummary, 'residence_hall' | 'floor' | 'room_number'> | null) => {
     if (!r) return 'Resident';
     const parts = [r.residence_hall, r.floor ? `Floor ${r.floor}` : null, r.room_number ? `Rm ${r.room_number}` : null].filter(Boolean);
     return parts.join(' • ');
@@ -257,7 +224,7 @@ export function RAMonitorScreen() {
                     {selectedResident?.name}
                   </Text>
                   <Text style={[styles.residentMeta, { color: theme.text.secondary }]}>
-                    {residentLabel(selectedResident ?? undefined)}
+                    {residentLabel(selectedResident)}
                   </Text>
                 </View>
                 <TouchableOpacity onPress={() => setSelectedResident(null)}>
@@ -289,7 +256,7 @@ export function RAMonitorScreen() {
                   <View key={note.id} style={[styles.noteItem, { borderColor: theme.border.default }]}>
                     <Text style={[styles.noteText, { color: theme.text.primary }]}>{note.note}</Text>
                     <Text style={[styles.noteDate, { color: theme.text.muted }]}>
-                      {new Date(note.created_at).toLocaleDateString()}
+                      {note.created_at ? new Date(note.created_at).toLocaleDateString() : ''}
                     </Text>
                   </View>
                 ))}

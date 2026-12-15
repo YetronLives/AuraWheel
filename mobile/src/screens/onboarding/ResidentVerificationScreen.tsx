@@ -1,384 +1,255 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Building, Check, X } from 'lucide-react-native';
+
+import { Button, Card, Input, StateView } from '../../components';
+import { useAppStore } from '../../store';
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { ArrowLeft, Building, Check, X } from 'lucide-react-native';
+  useCurrentUser,
+  useRedeemResidentReferral,
+  useRedeemStaffInvite,
+  useRoles,
+  useUpdateProfile,
+} from '../../api/profile';
+import { hallsForCampus, useCampuses, useResidenceHalls } from '../../api/tenant';
+import { errorMessage } from '../../api/errors';
+import { borderRadius, colors, darkTheme, fontSize, fontWeight, lightTheme, spacing } from '../../constants';
+import type { OnboardingScreenProps } from '../../navigation/types';
+import { OnboardingLayout } from './OnboardingLayout';
 
-import { GradientBackground, Button, Input, Card } from '../../components';
-import { useAppStore, useAuthStore } from '../../store';
-import { supabase } from '../../services/supabase';
-import { fetchResidenceHalls, redeemResidentReferral } from '../../services/residenceLife';
-import { 
-  fontSize, 
-  fontWeight, 
-  spacing, 
-  borderRadius, 
-  lightTheme, 
-  darkTheme,
-  colors,
-  RESIDENCE_HALLS,
-} from '../../constants';
-import { OnboardingStackParamList } from '../../navigation/OnboardingNavigator';
-import { Campus, ResidenceHall } from '../../types';
+type Mode = 'resident' | 'staff';
 
-type ResidentVerificationScreenNavigationProp = NativeStackNavigationProp<
-  OnboardingStackParamList,
-  'ResidentVerification'
->;
-
-interface ResidentVerificationScreenProps {
-  navigation: ResidentVerificationScreenNavigationProp;
-}
-
-export function ResidentVerificationScreen({ navigation }: ResidentVerificationScreenProps) {
+export function ResidentVerificationScreen({ navigation }: OnboardingScreenProps<'ResidentVerification'>) {
   const darkMode = useAppStore((state) => state.darkMode);
-  const { user, setUser } = useAuthStore();
   const theme = darkMode ? darkTheme : lightTheme;
+  const user = useCurrentUser();
+  const { isStaff, roleLabel } = useRoles();
+  const campuses = useCampuses();
+  const halls = useResidenceHalls();
+  const updateProfile = useUpdateProfile();
+  const redeemReferral = useRedeemResidentReferral();
+  const redeemInvite = useRedeemStaffInvite();
 
-  const [campus, setCampus] = useState<Campus | null>(null);
-  const [residenceHall, setResidenceHall] = useState<string | null>(null);
-  const [halls, setHalls] = useState<ResidenceHall[]>([]);
-  const [hasReferralCode, setHasReferralCode] = useState<boolean | null>(null);
-  const [referralCode, setReferralCode] = useState('');
-  const [referralStatus, setReferralStatus] = useState<'idle' | 'success' | 'error' | 'checking'>('idle');
-  const [referralError, setReferralError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [mode, setMode] = useState<Mode>(isStaff ? 'staff' : 'resident');
+  const [campusId, setCampusId] = useState<string | null>(user?.campus_id ?? null);
+  const [hallId, setHallId] = useState<string | null>(user?.residence_hall_id ?? null);
+  const [floor, setFloor] = useState(user?.floor != null ? String(user.floor) : '');
+  const [room, setRoom] = useState(user?.room_number ?? '');
+  const [code, setCode] = useState('');
 
-  useEffect(() => {
-    fetchResidenceHalls()
-      .then(setHalls)
-      .catch((err) => console.error('Error loading residence halls:', err));
-  }, []);
+  const campusList = campuses.data ?? [];
+  const showCampusPicker = campusList.length > 1;
+  const effectiveCampusId = showCampusPicker ? campusId : (campusList[0]?.id ?? campusId);
+  const hallOptions = hallsForCampus(halls.data, effectiveCampusId);
+  const redeem = mode === 'staff' ? redeemInvite : redeemReferral;
+  const linkedRA = !!user?.assigned_ra_id;
 
-  const handleCampusSelect = (selectedCampus: Campus) => {
-    setCampus(selectedCampus);
-    setResidenceHall(null);
+  const applyRedeemedUser = (redeemed: { campus_id: string | null; residence_hall_id: string | null; floor: number | null }) => {
+    if (redeemed.campus_id) setCampusId(redeemed.campus_id);
+    if (redeemed.residence_hall_id) setHallId(redeemed.residence_hall_id);
+    if (redeemed.floor != null) setFloor(String(redeemed.floor));
   };
 
-  const findHallId = (name: string | null): string | undefined =>
-    halls.find((h) => h.name === name && (!campus || h.campus === campus))?.id;
-
-  const validateReferralCode = async () => {
-    if (!referralCode.trim()) {
-      setReferralStatus('idle');
-      return;
-    }
-    setReferralStatus('checking');
-    setReferralError(null);
+  const handleRedeem = async () => {
+    if (!code.trim()) return;
     try {
-      const updatedUser = await redeemResidentReferral(referralCode);
-      setReferralStatus('success');
-      // Reflect the RA link / inherited residence assignment immediately.
-      if (user) {
-        setUser({ ...user, ...updatedUser });
-        if (updatedUser.campus) setCampus(updatedUser.campus);
-        if (updatedUser.residence_hall) setResidenceHall(updatedUser.residence_hall);
-      }
-    } catch (err: any) {
-      setReferralStatus('error');
-      setReferralError(err?.message ?? 'Invalid referral code');
+      applyRedeemedUser(await redeem.mutateAsync(code));
+      setCode('');
+    } catch {
+      // Shown inline from the mutation state.
     }
   };
 
   const handleContinue = async () => {
-    if (!campus || !residenceHall || !user) return;
-
-    setLoading(true);
-    try {
-      const residence_hall_id = findHallId(residenceHall) ?? user.residence_hall_id ?? null;
-      await supabase
-        .from('users')
-        .update({
-          campus,
-          residence_hall: residenceHall,
-          residence_hall_id,
-        })
-        .eq('id', user.id);
-
-      setUser({ ...user, campus, residence_hall: residenceHall, residence_hall_id: residence_hall_id ?? undefined });
-      navigation.navigate('MoodPreferences');
-    } catch (error) {
-      console.error('Error updating residence:', error);
-    } finally {
-      setLoading(false);
-    }
+    const hall = hallOptions.find((h) => h.id === hallId);
+    const parsedFloor = floor.trim() ? Number.parseInt(floor, 10) : null;
+    await updateProfile.mutateAsync({
+      campus_id: hall?.campus_id ?? effectiveCampusId ?? null,
+      residence_hall_id: hall?.id ?? null,
+      residence_hall: hall?.name ?? null,
+      floor: Number.isFinite(parsedFloor) ? parsedFloor : null,
+      room_number: room.trim() || null,
+    });
+    navigation.navigate('NotificationPermission');
   };
 
-  const handleSkip = () => {
-    navigation.navigate('MoodPreferences');
-  };
-
-  const isFormValid = campus && residenceHall && 
-    (!hasReferralCode || (hasReferralCode && referralStatus === 'success'));
+  const loading = campuses.isLoading || halls.isLoading;
+  const loadError = campuses.error ?? halls.error;
 
   return (
-    <GradientBackground>
-      <SafeAreaView style={styles.container}>
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Header */}
-          <TouchableOpacity 
-            onPress={() => navigation.goBack()}
-            style={styles.backButton}
+    <OnboardingLayout
+      step={2}
+      title="Your residence"
+      subtitle="We use this to show your hall's announcements, events and RA."
+      onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
+      primaryLabel="Continue"
+      onPrimary={() => handleContinue().catch(() => undefined)}
+      primaryDisabled={!hallId && !isStaff}
+      primaryLoading={updateProfile.isPending}
+      error={updateProfile.isError ? errorMessage(updateProfile.error) : null}
+      skipLabel="I don't live on campus"
+      onSkip={() => navigation.navigate('NotificationPermission')}
+    >
+      <View style={[styles.segment, { backgroundColor: theme.background.card }]} accessibilityRole="tablist">
+        {(['resident', 'staff'] as Mode[]).map((m) => (
+          <TouchableOpacity
+            key={m}
+            onPress={() => {
+              setMode(m);
+              setCode('');
+              redeem.reset();
+            }}
+            style={[styles.segmentButton, mode === m && { backgroundColor: theme.text.accent }]}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: mode === m }}
           >
-            <ArrowLeft size={24} color={theme.text.primary} />
+            <Text style={[styles.segmentText, { color: mode === m ? colors.white : theme.text.primary }]}>
+              {m === 'resident' ? "I'm a resident" : "I'm on staff"}
+            </Text>
           </TouchableOpacity>
+        ))}
+      </View>
 
-          <View style={styles.header}>
-            <Text style={[styles.title, { color: theme.text.primary }]}>
-              Residence Verification
-            </Text>
-            <Text style={[styles.subtitle, { color: theme.text.secondary }]}>
-              Connect with your residence community and get tailored resources.
-            </Text>
-          </View>
-
-          {/* Campus Selection */}
-          <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>
-            Select your campus
+      <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>
+        {mode === 'staff' ? 'Staff invite code' : "Your RA's code (optional)"}
+      </Text>
+      {mode === 'staff' && isStaff ? (
+        <Text style={styles.successText}>You're set up as {roleLabel}.</Text>
+      ) : mode === 'resident' && linkedRA ? (
+        <Text style={styles.successText}>You're connected with your RA.</Text>
+      ) : (
+        <>
+          <Text style={[styles.hint, { color: theme.text.secondary }]}>
+            {mode === 'staff'
+              ? 'Your housing office gives each RA, CA and coordinator a one-time code.'
+              : 'Your RA can share a code that links you to them and your hall.'}
           </Text>
+          <View style={styles.codeRow}>
+            <View style={styles.codeInput}>
+              <Input
+                value={code}
+                onChangeText={(text) => {
+                  setCode(text);
+                  if (redeem.isError) redeem.reset();
+                }}
+                placeholder={mode === 'staff' ? 'Invite code' : 'e.g. RA-7K2QX'}
+                autoCapitalize="characters"
+                accessibilityLabel={mode === 'staff' ? 'Staff invite code' : "RA's code"}
+                rightIcon={redeem.isError ? <X size={20} color={colors.red[500]} /> : null}
+              />
+            </View>
+            <Button title="Apply" variant="outline" onPress={handleRedeem} loading={redeem.isPending} disabled={!code.trim()} />
+          </View>
+          {redeem.isError && <Text style={styles.errorText}>{errorMessage(redeem.error)}</Text>}
+        </>
+      )}
+
+      {loading && <StateView loading />}
+      {!!loadError && (
+        <StateView
+          title="Couldn't load residence halls"
+          message={errorMessage(loadError)}
+          actionLabel="Try again"
+          onAction={() => {
+            campuses.refetch();
+            halls.refetch();
+          }}
+        />
+      )}
+
+      {showCampusPicker && (
+        <>
+          <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>Campus</Text>
           <View style={styles.campusButtons}>
-            {(['Kennesaw', 'Marietta'] as Campus[]).map((c) => (
+            {campusList.map((c) => (
               <TouchableOpacity
-                key={c}
-                onPress={() => handleCampusSelect(c)}
-                style={[
-                  styles.campusButton,
-                  { backgroundColor: campus === c ? theme.text.accent : theme.background.card },
-                ]}
+                key={c.id}
+                onPress={() => {
+                  setCampusId(c.id);
+                  setHallId(null);
+                }}
+                style={[styles.campusButton, { backgroundColor: campusId === c.id ? theme.text.accent : theme.background.card }]}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: campusId === c.id }}
               >
-                <Text style={[
-                  styles.campusButtonText,
-                  { color: campus === c ? colors.white : theme.text.primary }
-                ]}>
-                  {c}
+                <Text style={[styles.campusButtonText, { color: campusId === c.id ? colors.white : theme.text.primary }]}>
+                  {c.name}
                 </Text>
               </TouchableOpacity>
             ))}
           </View>
+        </>
+      )}
 
-          {/* Residence Hall Selection */}
-          {campus && (
-            <>
-              <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>
-                Select your residence hall
-              </Text>
-              <View style={styles.hallList}>
-                {RESIDENCE_HALLS[campus].map((hall) => (
-                  <TouchableOpacity
-                    key={hall}
-                    onPress={() => setResidenceHall(hall)}
-                  >
-                    <Card
-                      variant={residenceHall === hall ? 'gradient' : 'default'}
-                      padding="md"
-                      style={styles.hallCard}
-                    >
-                      <View style={styles.hallContent}>
-                        <Building size={20} color={residenceHall === hall ? colors.white : theme.text.accent} />
-                        <Text style={[
-                          styles.hallName,
-                          { color: residenceHall === hall ? colors.white : theme.text.primary }
-                        ]}>
-                          {hall}
-                        </Text>
-                        {residenceHall === hall && (
-                          <Check size={20} color={colors.white} />
-                        )}
-                      </View>
-                    </Card>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </>
-          )}
-
-          {/* Referral Code */}
-          {residenceHall && hasReferralCode === null && (
-            <View style={styles.referralSection}>
-              <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>
-                Do you have your RA's code?
-              </Text>
-              <View style={styles.referralButtons}>
+      {(effectiveCampusId || !showCampusPicker) && hallOptions.length > 0 && (
+        <>
+          <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>Residence hall</Text>
+          <View style={styles.hallList}>
+            {hallOptions.map((hall) => {
+              const selected = hallId === hall.id;
+              return (
                 <TouchableOpacity
-                  onPress={() => setHasReferralCode(true)}
-                  style={[styles.referralButton, { backgroundColor: theme.background.card }]}
+                  key={hall.id}
+                  onPress={() => setHallId(hall.id)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={hall.name}
                 >
-                  <Text style={[styles.referralButtonText, { color: theme.text.primary }]}>Yes</Text>
+                  <Card variant={selected ? 'gradient' : 'default'} padding="md">
+                    <View style={styles.hallContent}>
+                      <Building size={20} color={selected ? colors.white : theme.text.accent} />
+                      <Text style={[styles.hallName, { color: selected ? colors.white : theme.text.primary }]}>{hall.name}</Text>
+                      {selected && <Check size={20} color={colors.white} />}
+                    </View>
+                  </Card>
                 </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={() => setHasReferralCode(false)}
-                  style={[styles.referralButton, { backgroundColor: theme.background.card }]}
-                >
-                  <Text style={[styles.referralButtonText, { color: theme.text.primary }]}>No</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          )}
+              );
+            })}
+          </View>
+        </>
+      )}
+      {halls.isSuccess && effectiveCampusId && hallOptions.length === 0 && (
+        <Text style={[styles.hint, { color: theme.text.secondary }]}>No residence halls are set up for this campus yet.</Text>
+      )}
 
-          {hasReferralCode && (
-            <View style={styles.referralInput}>
-              <Input
-                value={referralCode}
-                onChangeText={(text) => {
-                  setReferralCode(text);
-                  setReferralStatus('idle');
-                  setReferralError(null);
-                }}
-                placeholder="Enter your RA's code (e.g. RA-7K2QX)"
-                autoCapitalize="characters"
-                onBlur={validateReferralCode}
-                rightIcon={
-                  referralStatus === 'success' ? (
-                    <Check size={20} color={colors.green[500]} />
-                  ) : referralStatus === 'error' ? (
-                    <X size={20} color={colors.red[500]} />
-                  ) : null
-                }
-              />
-              {referralStatus === 'success' && (
-                <Text style={[styles.successText]}>
-                  You're connected with your RA!
-                </Text>
-              )}
-              {referralStatus === 'error' && (
-                <Text style={styles.errorText}>{referralError ?? 'Invalid referral code'}</Text>
-              )}
-            </View>
-          )}
-        </ScrollView>
-
-        {/* Footer */}
-        <View style={styles.footer}>
-          <Button
-            title="Continue"
-            onPress={handleContinue}
-            loading={loading}
-            disabled={!isFormValid}
-            fullWidth
-          />
-          <TouchableOpacity onPress={handleSkip} style={styles.skipButton}>
-            <Text style={[styles.skipText, { color: theme.text.secondary }]}>
-              Skip for now
-            </Text>
-          </TouchableOpacity>
+      {!!hallId && (
+        <View style={styles.roomRow}>
+          <View style={styles.roomInput}>
+            <Input value={floor} onChangeText={setFloor} label="Floor" placeholder="3" keyboardType="numeric" maxLength={3} />
+          </View>
+          <View style={styles.roomInput}>
+            <Input value={room} onChangeText={setRoom} label="Room" placeholder="312B" autoCapitalize="characters" maxLength={10} />
+          </View>
         </View>
-      </SafeAreaView>
-    </GradientBackground>
+      )}
+    </OnboardingLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: spacing.xl,
-    paddingBottom: 150,
-  },
-  backButton: {
-    marginBottom: spacing.lg,
-  },
-  header: {
-    marginBottom: spacing.xl,
-  },
-  title: {
-    fontSize: fontSize.xxl,
-    fontWeight: fontWeight.bold,
-    marginBottom: spacing.sm,
-  },
-  subtitle: {
-    fontSize: fontSize.base,
-    lineHeight: 24,
-  },
-  sectionTitle: {
-    fontSize: fontSize.md,
-    fontWeight: fontWeight.medium,
-    marginBottom: spacing.md,
-    marginTop: spacing.lg,
-  },
-  campusButtons: {
-    flexDirection: 'row',
-    gap: spacing.md,
-  },
+  segment: { flexDirection: 'row', borderRadius: borderRadius.button, padding: 4, marginBottom: spacing.md },
+  segmentButton: { flex: 1, paddingVertical: spacing.md, borderRadius: borderRadius.button, alignItems: 'center' },
+  segmentText: { fontSize: fontSize.base, fontWeight: fontWeight.medium },
+  sectionTitle: { fontSize: fontSize.md, fontWeight: fontWeight.medium, marginBottom: spacing.sm, marginTop: spacing.lg },
+  hint: { fontSize: fontSize.sm, marginBottom: spacing.md, lineHeight: 20 },
+  codeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  codeInput: { flex: 1 },
+  campusButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   campusButton: {
-    flex: 1,
+    flexGrow: 1,
+    minWidth: 120,
     paddingVertical: spacing.lg,
     borderRadius: borderRadius.button,
     alignItems: 'center',
   },
-  campusButtonText: {
-    fontSize: fontSize.md,
-    fontWeight: fontWeight.medium,
-  },
-  hallList: {
-    gap: spacing.sm,
-  },
-  hallCard: {
-    marginBottom: spacing.xs,
-  },
-  hallContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  hallName: {
-    flex: 1,
-    fontSize: fontSize.base,
-  },
-  referralSection: {
-    marginTop: spacing.xl,
-  },
-  referralButtons: {
-    flexDirection: 'row',
-    gap: spacing.md,
-  },
-  referralButton: {
-    flex: 1,
-    paddingVertical: spacing.md,
-    borderRadius: borderRadius.button,
-    alignItems: 'center',
-  },
-  referralButtonText: {
-    fontSize: fontSize.base,
-    fontWeight: fontWeight.medium,
-  },
-  referralInput: {
-    marginTop: spacing.lg,
-  },
-  errorText: {
-    color: colors.red[500],
-    fontSize: fontSize.sm,
-    marginTop: spacing.xs,
-  },
-  successText: {
-    color: colors.green[600],
-    fontSize: fontSize.sm,
-    marginTop: spacing.xs,
-  },
-  footer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    padding: spacing.xl,
-    paddingBottom: spacing.xxxl,
-  },
-  skipButton: {
-    alignItems: 'center',
-    marginTop: spacing.md,
-  },
-  skipText: {
-    fontSize: fontSize.base,
-  },
+  campusButtonText: { fontSize: fontSize.md, fontWeight: fontWeight.medium },
+  hallList: { gap: spacing.sm },
+  hallContent: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  hallName: { flex: 1, fontSize: fontSize.base },
+  roomRow: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.lg },
+  roomInput: { flex: 1 },
+  errorText: { color: colors.red[500], fontSize: fontSize.sm, marginTop: spacing.xs },
+  successText: { color: colors.green[600], fontSize: fontSize.base, marginBottom: spacing.sm },
 });
 
 export default ResidentVerificationScreen;

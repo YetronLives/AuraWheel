@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -14,11 +14,11 @@ import { useNavigation } from '@react-navigation/native';
 import { ArrowLeft, AlertTriangle, ChevronDown, Check, X } from 'lucide-react-native';
 
 import { GradientBackground, Card, Button, Input } from '../../components';
-import { useAppStore, useAuthStore } from '../../store';
-import { fetchMyResidents } from '../../services/residenceLife';
-import { createResidentFlag } from '../../services/staffTools';
+import { useAppStore } from '../../store';
+import { type ResidentSummary, useCreateResidentFlag, useMyResidents } from '../../api/staff';
+import { errorMessage } from '../../api/errors';
 import { fontSize, fontWeight, spacing, lightTheme, darkTheme, colors } from '../../constants';
-import { User, FlagSeverity } from '../../types';
+import type { FlagSeverity } from '../../types';
 
 const SEVERITIES: { value: FlagSeverity; label: string; color: string }[] = [
   { value: 'low', label: 'Low', color: colors.yellow[500] },
@@ -29,42 +29,23 @@ const SEVERITIES: { value: FlagSeverity; label: string; color: string }[] = [
 export function IncidentReportScreen() {
   const navigation = useNavigation();
   const darkMode = useAppStore((state) => state.darkMode);
-  const { user } = useAuthStore();
   const theme = darkMode ? darkTheme : lightTheme;
 
-  const [residents, setResidents] = useState<User[]>([]);
-  const [loading, setLoading] = useState(true);
+  const residentsQuery = useMyResidents();
+  const residents = residentsQuery.data ?? [];
+  const loading = residentsQuery.isLoading;
+  const createFlag = useCreateResidentFlag();
+  const submitting = createFlag.isPending;
+
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [selected, setSelected] = useState<User | null>(null);
+  const [selected, setSelected] = useState<ResidentSummary | null>(null);
   const [severity, setSeverity] = useState<FlagSeverity>('medium');
   const [note, setNote] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      const myResidents = await fetchMyResidents();
-      setResidents(myResidents);
-    } catch (err) {
-      console.error('Error loading residents:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
 
   const handleSubmit = async () => {
-    if (!user || !selected || !note.trim()) return;
-    setSubmitting(true);
+    if (!selected || !note.trim()) return;
     try {
-      await createResidentFlag({
-        resident_id: selected.id,
-        ra_id: user.id,
-        severity,
-        note: note.trim(),
-      });
+      await createFlag.mutateAsync({ residentId: selected.id, severity, note });
       Alert.alert('Concern submitted', 'This resident has been flagged for follow-up.', [
         { text: 'OK', onPress: () => navigation.goBack() },
       ]);
@@ -72,10 +53,7 @@ export function IncidentReportScreen() {
       setNote('');
       setSeverity('medium');
     } catch (err) {
-      console.error('Error submitting concern:', err);
-      Alert.alert('Error', 'Could not submit this concern.');
-    } finally {
-      setSubmitting(false);
+      Alert.alert('Could not submit this concern', errorMessage(err));
     }
   };
 

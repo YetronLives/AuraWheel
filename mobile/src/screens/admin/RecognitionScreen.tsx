@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -15,10 +15,12 @@ import { useNavigation } from '@react-navigation/native';
 import { ArrowLeft, Award, Plus, X } from 'lucide-react-native';
 
 import { GradientBackground, Card, Button, Input } from '../../components';
-import { useAppStore, useAuthStore } from '../../store';
-import { fetchRecognitions, createRecognition } from '../../services/staffTools';
+import { useAppStore } from '../../store';
+import { useCreateRecognition, useRecognitions } from '../../api/staff';
+import { useProfiles } from '../../api/profile';
+import { errorMessage } from '../../api/errors';
 import { fontSize, fontWeight, spacing, lightTheme, darkTheme, colors } from '../../constants';
-import { Recognition, RecognitionCategory } from '../../types';
+import type { RecognitionCategory } from '../../types';
 
 const CATEGORIES: { value: RecognitionCategory; label: string; color: string }[] = [
   { value: 'shoutout', label: 'Shout-out', color: colors.purple[500] },
@@ -34,61 +36,33 @@ const categoryMeta = (c: RecognitionCategory) =>
 export function RecognitionScreen() {
   const navigation = useNavigation();
   const darkMode = useAppStore((state) => state.darkMode);
-  const { user } = useAuthStore();
   const theme = darkMode ? darkTheme : lightTheme;
 
-  const [items, setItems] = useState<Recognition[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const recognitions = useRecognitions();
+  const items = recognitions.data ?? [];
+  const loading = recognitions.isLoading;
+  const refreshing = recognitions.isRefetching;
+  const onRefresh = () => void recognitions.refetch();
+  const senderIds = useMemo(() => [...new Set(items.map((r) => r.from_user))], [items]);
+  const senders = useProfiles(senderIds);
+  const createRecognition = useCreateRecognition();
+  const saving = createRecognition.isPending;
 
   const [showForm, setShowForm] = useState(false);
   const [toName, setToName] = useState('');
   const [message, setMessage] = useState('');
   const [category, setCategory] = useState<RecognitionCategory>('shoutout');
-  const [saving, setSaving] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      const data = await fetchRecognitions();
-      setItems(data);
-    } catch (err) {
-      console.error('Error loading recognitions:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
-  };
 
   const handleCreate = async () => {
-    if (!user || !message.trim() || !toName.trim()) return;
-    setSaving(true);
+    if (!message.trim() || !toName.trim()) return;
     try {
-      const created = await createRecognition({
-        from_user: user.id,
-        to_name: toName.trim(),
-        message: message.trim(),
-        category,
-        is_public: true,
-      });
-      setItems((prev) => [{ ...created, from: { ...user } as any }, ...prev]);
+      await createRecognition.mutateAsync({ toName, message, category, isPublic: true });
       setToName('');
       setMessage('');
       setCategory('shoutout');
       setShowForm(false);
     } catch (err) {
-      console.error('Error creating recognition:', err);
-      Alert.alert('Error', 'Could not send this recognition.');
-    } finally {
-      setSaving(false);
+      Alert.alert('Could not send this recognition', errorMessage(err));
     }
   };
 
@@ -140,7 +114,7 @@ export function RecognitionScreen() {
                   </View>
                   <Text style={[styles.message, { color: theme.text.secondary }]}>{r.message}</Text>
                   <Text style={[styles.from, { color: theme.text.muted }]}>
-                    — {r.from?.name ?? 'Staff'}
+                    — {senders.data?.get(r.from_user)?.name ?? 'Staff'}
                   </Text>
                 </Card>
               );

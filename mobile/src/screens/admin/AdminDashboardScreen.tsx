@@ -9,11 +9,14 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { ArrowLeft, BarChart3, Users, Megaphone, Brain, TrendingUp, ShieldCheck, Calendar, Activity, ClipboardCheck } from 'lucide-react-native';
+import { ArrowLeft, Users, Megaphone, ShieldCheck, Calendar, Activity, ClipboardCheck } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { GradientBackground, Card } from '../../components';
-import { useAppStore, useAuthStore } from '../../store';
+import { GradientBackground, Card, StateView } from '../../components';
+import { useAppStore } from '../../store';
+import { useCurrentUser, useRoles } from '../../api/profile';
+import { useStaffDashboardStats } from '../../api/staff';
+import { errorMessage } from '../../api/errors';
 import { 
   fontSize, 
   fontWeight, 
@@ -24,23 +27,27 @@ import {
   colors,
   gradients,
 } from '../../constants';
-import { RootStackParamList } from '../../navigation/AppNavigator';
+import type { RootStackParamList } from '../../navigation/types';
 
 export function AdminDashboardScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const darkMode = useAppStore((state) => state.darkMode);
-  const { user, isAdmin } = useAuthStore();
+  const user = useCurrentUser();
+  const { isAdmin: admin } = useRoles();
   const theme = darkMode ? darkTheme : lightTheme;
   const accentGradient = darkMode ? gradients.dark.accent : gradients.light.accent;
-  const admin = isAdmin();
 
-  // Campus-wide quick stats are admin-only (RAs use My Community Stats instead).
-  const quickStats = [
-    { label: 'Active Users', value: '1,247', change: '+12%', positive: true },
-    { label: 'Mood Logs Today', value: '342', change: '+8%', positive: true },
-    { label: 'Group Sessions', value: '18', change: '+5', positive: true },
-    { label: 'Avg. Wellness', value: '72%', change: '-2%', positive: false },
-  ];
+  const stats = useStaffDashboardStats();
+  const quickStats = stats.data
+    ? [
+        { label: admin ? 'Residents' : 'My residents', value: stats.data.resident_count },
+        { label: 'Active this week', value: stats.data.active_residents_7d },
+        { label: 'Check-ins (7 days)', value: stats.data.check_ins_7d },
+        { label: 'Open concerns', value: stats.data.open_flags, alert: stats.data.open_flags > 0 },
+        { label: 'Group requests', value: stats.data.pending_group_requests, alert: stats.data.pending_group_requests > 0 },
+        { label: 'Open work orders', value: stats.data.open_maintenance },
+      ]
+    : [];
 
   type MenuItem = {
     title: string;
@@ -74,8 +81,8 @@ export function AdminDashboardScreen() {
       gradient: gradients.wellness.balance.light,
     },
     {
-      title: 'Manage Groups',
-      description: 'Create and manage study groups',
+      title: 'Groups',
+      description: 'Review requests and manage groups',
       icon: Users,
       screen: 'AdminGroups',
       gradient: gradients.wellness.social.light,
@@ -88,7 +95,7 @@ export function AdminDashboardScreen() {
       gradient: gradients.wellness.energy.light,
     },
     {
-      title: 'Campus Events',
+      title: 'Events',
       description: 'Create and manage events',
       icon: Calendar,
       screen: 'Events',
@@ -96,25 +103,7 @@ export function AdminDashboardScreen() {
     },
   ];
 
-  // Campus-wide analytics is admin-only.
-  const adminItems: MenuItem[] = [
-    {
-      title: 'Campus Analytics',
-      description: 'Institution-wide wellness trends',
-      icon: BarChart3,
-      screen: 'AdminAnalytics',
-      gradient: gradients.wellness.focus.light,
-    },
-    {
-      title: 'Student Insights',
-      description: 'View anonymized wellness data',
-      icon: Brain,
-      screen: 'AdminAnalytics',
-      gradient: gradients.wellness.mood.light,
-    },
-  ];
-
-  const menuItems = admin ? [...sharedItems, ...adminItems] : sharedItems;
+  const menuItems = sharedItems;
 
   return (
     <GradientBackground>
@@ -151,38 +140,29 @@ export function AdminDashboardScreen() {
             </Text>
           </LinearGradient>
 
-          {/* Quick Stats - campus-wide, admin only */}
-          {admin && (
-            <>
-              <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>
-                Quick Stats
-              </Text>
-              <View style={styles.statsGrid}>
-                {quickStats.map((stat, index) => (
-                  <Card key={index} variant="default" padding="md" style={styles.statCard}>
-                    <Text style={[styles.statValue, { color: theme.text.primary }]}>
-                      {stat.value}
-                    </Text>
-                    <Text style={[styles.statLabel, { color: theme.text.secondary }]}>
-                      {stat.label}
-                    </Text>
-                    <View style={styles.statChange}>
-                      <TrendingUp 
-                        size={12} 
-                        color={stat.positive ? colors.green[500] : colors.red[500]} 
-                        style={!stat.positive && { transform: [{ rotate: '180deg' }] }}
-                      />
-                      <Text style={[
-                        styles.statChangeText,
-                        { color: stat.positive ? colors.green[500] : colors.red[500] }
-                      ]}>
-                        {stat.change}
-                      </Text>
-                    </View>
-                  </Card>
-                ))}
-              </View>
-            </>
+          <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>
+            {admin ? 'Your school' : 'Your community'}
+          </Text>
+          {stats.isLoading ? (
+            <StateView loading />
+          ) : stats.isError ? (
+            <StateView title="Couldn't load stats" message={errorMessage(stats.error)} actionLabel="Try again" onAction={() => stats.refetch()} />
+          ) : (
+            <View style={styles.statsGrid}>
+              {quickStats.map((stat) => (
+                <Card key={stat.label} variant="default" padding="md" style={styles.statCard}>
+                  <Text style={[styles.statValue, { color: stat.alert ? colors.red[500] : theme.text.primary }]}>
+                    {stat.value}
+                  </Text>
+                  <Text style={[styles.statLabel, { color: theme.text.secondary }]}>{stat.label}</Text>
+                </Card>
+              ))}
+            </View>
+          )}
+          {!!stats.data?.top_emotions?.length && (
+            <Text style={[styles.statLabel, { color: theme.text.secondary, marginBottom: spacing.md }]}>
+              Most logged this week: {stats.data.top_emotions.slice(0, 3).map((e) => e.emotion).join(', ')}
+            </Text>
           )}
 
           {/* Menu Items */}
@@ -194,7 +174,7 @@ export function AdminDashboardScreen() {
             return (
               <TouchableOpacity
                 key={index}
-                onPress={() => navigation.navigate(item.screen as any)}
+                onPress={() => navigation.navigate(item.screen as never)}
               >
                 <Card variant="default" padding="md" style={styles.menuCard}>
                   <View style={styles.menuContent}>

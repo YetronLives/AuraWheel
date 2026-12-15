@@ -12,42 +12,19 @@ import {
   LucideIcon,
 } from 'lucide-react-native';
 import { colors } from './colors';
-import type { Campus, PlaceCategory } from '../types';
+import type { PlaceCategory } from '../types';
 
 export * from './colors';
 export * from './theme';
 
-// App Constants
 export const APP_NAME = 'Campaura';
-export const APP_VERSION = '1.0.0';
 
-// ---------------------------------------------------------------------------
-// Campus map configuration
-// ---------------------------------------------------------------------------
-// Default map viewport per campus. Long term these should come from a
-// per-school/campus config table so the map is adaptive for any housing org;
-// for now they are constants seeded from known KSU coordinates.
-export interface MapRegion {
-  latitude: number;
-  longitude: number;
-  latitudeDelta: number;
-  longitudeDelta: number;
-}
-
-export const CAMPUS_REGIONS: Record<Campus, MapRegion> = {
-  Marietta: {
-    latitude: 33.9388,
-    longitude: -84.5214,
-    latitudeDelta: 0.013,
-    longitudeDelta: 0.013,
-  },
-  Kennesaw: {
-    latitude: 34.0383,
-    longitude: -84.5814,
-    latitudeDelta: 0.016,
-    longitudeDelta: 0.016,
-  },
+// Hosted legal pages and support contact (override per build with EXPO_PUBLIC_* vars).
+export const LEGAL_URLS = {
+  privacy: process.env.EXPO_PUBLIC_PRIVACY_URL ?? 'https://campaura.com/privacy',
+  terms: process.env.EXPO_PUBLIC_TERMS_URL ?? 'https://campaura.com/terms',
 };
+export const SUPPORT_EMAIL = process.env.EXPO_PUBLIC_SUPPORT_EMAIL ?? 'support@campaura.com';
 
 // Visual metadata for each campus place category (marker color + icon + label).
 export interface PlaceCategoryMeta {
@@ -70,39 +47,6 @@ export const PLACE_CATEGORY_META: Record<PlaceCategory, PlaceCategoryMeta> = {
 };
 
 export const PLACE_CATEGORIES = Object.keys(PLACE_CATEGORY_META) as PlaceCategory[];
-
-// Schools
-export const SCHOOLS = [
-  { name: 'Kennesaw State University', shortName: 'KSU' },
-  { name: 'University of Georgia', shortName: 'UGA' },
-  { name: 'Georgia Tech', shortName: 'GT' },
-  { name: 'Georgia State University', shortName: 'GSU' },
-  { name: 'Emory University', shortName: 'Emory' },
-];
-
-// Residence Halls
-export const RESIDENCE_HALLS = {
-  Marietta: [
-    'Commons 100',
-    'Commons 200',
-    'Commons 300',
-    'Commons 400',
-    'Commons 500',
-    'Commons 600',
-    'Hornet Village',
-    'Howell Hall',
-    'Courtyard 1000',
-    'Courtyard 2000',
-    'Courtyard 3000',
-  ],
-  Kennesaw: [
-    'University Village',
-    'UV Suites',
-    'KSU Place',
-    'The Summit',
-    'ARC',
-  ],
-};
 
 // Mood Logging
 export const LOGGING_FREQUENCIES = [
@@ -175,17 +119,6 @@ export const PRIMARY_EMOTIONS = [
   },
 ];
 
-// Wellness Areas
-export const WELLNESS_AREAS = [
-  { name: 'Mood', key: 'mood_score' },
-  { name: 'Sleep', key: 'sleep_score' },
-  { name: 'Social', key: 'social_score' },
-  { name: 'Energy', key: 'energy_score' },
-  { name: 'Focus', key: 'focus_score' },
-  { name: 'Stress', key: 'stress_score' },
-  { name: 'Balance', key: 'balance_score' },
-];
-
 // Days of the week
 export const DAYS_OF_WEEK = [
   'Monday',
@@ -196,18 +129,3 @@ export const DAYS_OF_WEEK = [
   'Saturday',
   'Sunday',
 ];
-
-// API Configuration
-export const API_CONFIG = {
-  timeout: 10000,
-  retryAttempts: 3,
-};
-
-// Storage Keys
-export const STORAGE_KEYS = {
-  AUTH_TOKEN: 'auth_token',
-  USER_DATA: 'user_data',
-  PREFERENCES: 'preferences',
-  DARK_MODE: 'dark_mode',
-  ONBOARDING_COMPLETE: 'onboarding_complete',
-};

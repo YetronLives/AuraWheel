@@ -1,198 +1,170 @@
-import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Dimensions,
-} from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { TrendingUp, Calendar, BarChart3, ArrowLeft } from 'lucide-react-native';
 
-import { GradientBackground, Card } from '../../components';
+import { Card, GradientBackground, ScreenHeader, StateView } from '../../components';
 import { useAppStore } from '../../store';
-import { 
-  fontSize, 
-  fontWeight, 
-  spacing, 
-  borderRadius,
-  lightTheme, 
-  darkTheme,
-  colors,
-} from '../../constants';
+import { useMoodSummaries, type MoodSummaries, type SummaryRange } from '../../api/wellness';
+import { errorMessage } from '../../api/errors';
+import { borderRadius, colors, darkTheme, fontSize, fontWeight, lightTheme, PRIMARY_EMOTIONS, spacing } from '../../constants';
+import type { Json } from '../../types/database';
 
-const { width } = Dimensions.get('window');
+interface Bar {
+  key: string;
+  label: string;
+  value: number | null;
+}
 
-type TimeRange = 'week' | 'month' | 'year';
+const MONTHS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+const isoDate = (d: Date) => d.toISOString().slice(0, 10);
+
+function buildBars(summaries: MoodSummaries): Bar[] {
+  if (summaries.range === 'year') {
+    const byMonth = new Map(summaries.months.map((m) => [m.month, m.avg_mood_score]));
+    return MONTHS.map((label, i) => ({ key: String(i), label, value: byMonth.get(i + 1) ?? null }));
+  }
+  if (summaries.range === 'week') {
+    const byDay = new Map(summaries.days.map((d) => [d.summary_date, d.mood_score]));
+    return Array.from({ length: 7 }, (_, i) => {
+      const day = new Date();
+      day.setDate(day.getDate() - (6 - i));
+      return {
+        key: isoDate(day),
+        label: day.toLocaleDateString(undefined, { weekday: 'narrow' }),
+        value: byDay.get(isoDate(day)) ?? null,
+      };
+    });
+  }
+  return summaries.weeks.slice(-5).map((w) => ({
+    key: w.week_start,
+    label: new Date(`${w.week_start}T00:00:00`).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' }),
+    value: w.avg_mood_score,
+  }));
+}
+
+function countEmotions(summaries: MoodSummaries): { name: string; count: number }[] {
+  const rows: { emotions_breakdown: Json | null }[] =
+    summaries.range === 'year' ? summaries.months : summaries.days;
+  const totals = new Map<string, number>();
+  for (const row of rows) {
+    const breakdown = row.emotions_breakdown;
+    if (!breakdown || typeof breakdown !== 'object' || Array.isArray(breakdown)) continue;
+    for (const [emotion, count] of Object.entries(breakdown)) {
+      totals.set(emotion, (totals.get(emotion) ?? 0) + (typeof count === 'number' ? count : 0));
+    }
+  }
+  return [...totals.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
+}
+
+const emotionColor = (name: string) => PRIMARY_EMOTIONS.find((e) => e.name === name)?.colorLight[1] ?? colors.purple[300];
+
+const barColor = (value: number) => (value >= 70 ? colors.green[400] : value >= 45 ? colors.yellow[400] : colors.orange[400]);
 
 export function InsightsScreen() {
   const navigation = useNavigation();
   const darkMode = useAppStore((state) => state.darkMode);
-  const { moodLogs } = useAppStore();
   const theme = darkMode ? darkTheme : lightTheme;
-  
-  const [timeRange, setTimeRange] = useState<TimeRange>('week');
+  const [range, setRange] = useState<SummaryRange>('week');
+  const summaries = useMoodSummaries(range);
 
-  // Mock data for visualization
-  const weeklyMoods = [
-    { day: 'Mon', value: 65, emotion: 'Content' },
-    { day: 'Tue', value: 80, emotion: 'Happy' },
-    { day: 'Wed', value: 45, emotion: 'Anxious' },
-    { day: 'Thu', value: 70, emotion: 'Peaceful' },
-    { day: 'Fri', value: 85, emotion: 'Excited' },
-    { day: 'Sat', value: 75, emotion: 'Grateful' },
-    { day: 'Sun', value: 60, emotion: 'Calm' },
-  ];
-
-  const topEmotions = [
-    { name: 'Happy', count: 12, color: colors.yellow[400] },
-    { name: 'Anxious', count: 8, color: colors.indigo[400] },
-    { name: 'Content', count: 7, color: colors.green[400] },
-    { name: 'Grateful', count: 5, color: colors.pink[400] },
-  ];
-
-  const insights = [
-    {
-      title: 'Best Days',
-      description: 'You tend to feel most positive on Fridays and weekends.',
-      icon: Calendar,
-    },
-    {
-      title: 'Mood Patterns',
-      description: 'Your stress levels decrease after using breathing exercises.',
-      icon: TrendingUp,
-    },
-    {
-      title: 'Weekly Average',
-      description: 'Your overall mood score improved by 12% this week.',
-      icon: BarChart3,
-    },
-  ];
+  const bars = useMemo(() => (summaries.data ? buildBars(summaries.data) : []), [summaries.data]);
+  const emotions = useMemo(() => (summaries.data ? countEmotions(summaries.data) : []), [summaries.data]);
+  const checkIns = emotions.reduce((sum, e) => sum + e.count, 0);
+  const scored = bars.filter((b) => b.value != null);
+  const average = scored.length ? Math.round(scored.reduce((sum, b) => sum + (b.value ?? 0), 0) / scored.length) : null;
+  const rangeLabel = range === 'week' ? 'the last 7 days' : range === 'month' ? 'the last 30 days' : 'this year';
 
   return (
     <GradientBackground>
       <SafeAreaView style={styles.container} edges={['top']}>
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-            <ArrowLeft size={24} color={theme.text.primary} />
-          </TouchableOpacity>
-          <Text style={[styles.title, { color: theme.text.primary }]}>
-            Your Insights
-          </Text>
-
-          {/* Time Range Selector */}
-          <View style={styles.timeRangeContainer}>
-            {(['week', 'month', 'year'] as TimeRange[]).map((range) => (
+        <ScreenHeader title="Your patterns" />
+        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+          <View style={styles.rangeRow} accessibilityRole="tablist">
+            {(['week', 'month', 'year'] as SummaryRange[]).map((r) => (
               <TouchableOpacity
-                key={range}
-                onPress={() => setTimeRange(range)}
-                style={[
-                  styles.timeRangeButton,
-                  {
-                    backgroundColor: timeRange === range
-                      ? theme.text.accent
-                      : theme.background.card,
-                  },
-                ]}
+                key={r}
+                onPress={() => setRange(r)}
+                style={[styles.rangeButton, { backgroundColor: range === r ? theme.text.accent : theme.background.card }]}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: range === r }}
               >
-                <Text
-                  style={[
-                    styles.timeRangeText,
-                    {
-                      color: timeRange === range
-                        ? colors.white
-                        : theme.text.secondary,
-                    },
-                  ]}
-                >
-                  {range.charAt(0).toUpperCase() + range.slice(1)}
+                <Text style={[styles.rangeText, { color: range === r ? colors.white : theme.text.secondary }]}>
+                  {r.charAt(0).toUpperCase() + r.slice(1)}
                 </Text>
               </TouchableOpacity>
             ))}
           </View>
 
-          {/* Mood Chart */}
-          <Card variant="default" padding="lg" style={styles.chartCard}>
-            <Text style={[styles.chartTitle, { color: theme.text.primary }]}>
-              Mood Trends
-            </Text>
-            <View style={styles.chart}>
-              {weeklyMoods.map((day, index) => (
-                <View key={day.day} style={styles.barContainer}>
-                  <View style={styles.barWrapper}>
-                    <View
-                      style={[
-                        styles.bar,
-                        {
-                          height: `${day.value}%`,
-                          backgroundColor: day.value > 70
-                            ? colors.green[400]
-                            : day.value > 50
-                            ? colors.yellow[400]
-                            : colors.orange[400],
-                        },
-                      ]}
-                    />
-                  </View>
-                  <Text style={[styles.barLabel, { color: theme.text.secondary }]}>
-                    {day.day}
+          {summaries.isLoading ? (
+            <StateView loading />
+          ) : summaries.isError ? (
+            <StateView title="Couldn't load your patterns" message={errorMessage(summaries.error)} actionLabel="Try again" onAction={() => summaries.refetch()} />
+          ) : checkIns === 0 ? (
+            <StateView
+              title="No check-ins yet"
+              message={`Check in a few times and your patterns for ${rangeLabel} will show up here.`}
+              actionLabel="Check in now"
+              onAction={() => navigation.navigate('EmotionWheel')}
+            />
+          ) : (
+            <>
+              <View style={styles.statsRow}>
+                <Card variant="default" padding="md" style={styles.statCard}>
+                  <Text style={[styles.statValue, { color: theme.text.primary }]}>{checkIns}</Text>
+                  <Text style={[styles.statLabel, { color: theme.text.secondary }]}>Check-ins</Text>
+                </Card>
+                <Card variant="default" padding="md" style={styles.statCard}>
+                  <Text style={[styles.statValue, { color: theme.text.primary }]}>{average != null ? `${average}` : '—'}</Text>
+                  <Text style={[styles.statLabel, { color: theme.text.secondary }]}>Average mood</Text>
+                </Card>
+                <Card variant="default" padding="md" style={styles.statCard}>
+                  <Text style={[styles.statValue, { color: theme.text.primary }]} numberOfLines={1} adjustsFontSizeToFit>
+                    {emotions[0]?.name ?? '—'}
                   </Text>
-                </View>
-              ))}
-            </View>
-          </Card>
+                  <Text style={[styles.statLabel, { color: theme.text.secondary }]}>Most often</Text>
+                </Card>
+              </View>
 
-          {/* Top Emotions */}
-          <Card variant="default" padding="lg" style={styles.emotionsCard}>
-            <Text style={[styles.chartTitle, { color: theme.text.primary }]}>
-              Top Emotions This {timeRange.charAt(0).toUpperCase() + timeRange.slice(1)}
-            </Text>
-            <View style={styles.emotionsList}>
-              {topEmotions.map((emotion, index) => (
-                <View key={emotion.name} style={styles.emotionRow}>
-                  <View style={styles.emotionInfo}>
-                    <View style={[styles.emotionDot, { backgroundColor: emotion.color }]} />
-                    <Text style={[styles.emotionName, { color: theme.text.primary }]}>
-                      {emotion.name}
-                    </Text>
-                  </View>
-                  <Text style={[styles.emotionCount, { color: theme.text.secondary }]}>
-                    {emotion.count} times
-                  </Text>
+              <Card variant="default" padding="lg" style={styles.card}>
+                <Text style={[styles.cardTitle, { color: theme.text.primary }]}>
+                  Mood {range === 'month' ? 'by week' : range === 'year' ? 'by month' : 'by day'}
+                </Text>
+                <View style={styles.chart} accessible accessibilityLabel={`Average mood ${average ?? 'not available'} out of 100 for ${rangeLabel}`}>
+                  {bars.map((bar) => (
+                    <View key={bar.key} style={styles.barColumn}>
+                      <View style={styles.barTrack}>
+                        {bar.value != null && (
+                          <View style={[styles.bar, { height: `${Math.max(bar.value, 4)}%`, backgroundColor: barColor(bar.value) }]} />
+                        )}
+                      </View>
+                      <Text style={[styles.barLabel, { color: theme.text.secondary }]}>{bar.label}</Text>
+                    </View>
+                  ))}
                 </View>
-              ))}
-            </View>
-          </Card>
-
-          {/* AI Insights */}
-          <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>
-            AI Insights
-          </Text>
-          {insights.map((insight, index) => {
-            const Icon = insight.icon;
-            return (
-              <Card key={index} variant="default" padding="md" style={styles.insightCard}>
-                <View style={styles.insightContent}>
-                  <View style={[styles.insightIcon, { backgroundColor: theme.background.card }]}>
-                    <Icon size={24} color={theme.text.accent} />
-                  </View>
-                  <View style={styles.insightText}>
-                    <Text style={[styles.insightTitle, { color: theme.text.primary }]}>
-                      {insight.title}
-                    </Text>
-                    <Text style={[styles.insightDescription, { color: theme.text.secondary }]}>
-                      {insight.description}
-                    </Text>
-                  </View>
-                </View>
+                <Text style={[styles.note, { color: theme.text.muted }]}>Mood is your check-in intensity on a 0–100 scale. Gaps are days without a check-in.</Text>
               </Card>
-            );
-          })}
+
+              <Card variant="default" padding="lg" style={styles.card}>
+                <Text style={[styles.cardTitle, { color: theme.text.primary }]}>What you felt most</Text>
+                {emotions.slice(0, 6).map((emotion) => (
+                  <View key={emotion.name} style={styles.emotionRow}>
+                    <View style={[styles.emotionDot, { backgroundColor: emotionColor(emotion.name) }]} />
+                    <Text style={[styles.emotionName, { color: theme.text.primary }]}>{emotion.name}</Text>
+                    <View style={[styles.emotionTrack, { backgroundColor: theme.background.card }]}>
+                      <View
+                        style={[
+                          styles.emotionFill,
+                          { width: `${(emotion.count / emotions[0].count) * 100}%`, backgroundColor: emotionColor(emotion.name) },
+                        ]}
+                      />
+                    </View>
+                    <Text style={[styles.emotionCount, { color: theme.text.secondary }]}>{emotion.count}</Text>
+                  </View>
+                ))}
+              </Card>
+            </>
+          )}
         </ScrollView>
       </SafeAreaView>
     </GradientBackground>
@@ -200,128 +172,29 @@ export function InsightsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: spacing.xl,
-    paddingBottom: 120,
-  },
-  backButton: {
-    marginBottom: spacing.md,
-  },
-  title: {
-    fontSize: fontSize.xxl,
-    fontWeight: fontWeight.bold,
-    marginBottom: spacing.xl,
-  },
-  timeRangeContainer: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginBottom: spacing.xl,
-  },
-  timeRangeButton: {
-    flex: 1,
-    paddingVertical: spacing.sm,
-    borderRadius: borderRadius.pill,
-    alignItems: 'center',
-  },
-  timeRangeText: {
-    fontSize: fontSize.sm,
-    fontWeight: fontWeight.medium,
-  },
-  chartCard: {
-    marginBottom: spacing.xl,
-  },
-  chartTitle: {
-    fontSize: fontSize.md,
-    fontWeight: fontWeight.semibold,
-    marginBottom: spacing.lg,
-  },
-  chart: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    height: 150,
-    alignItems: 'flex-end',
-  },
-  barContainer: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  barWrapper: {
-    flex: 1,
-    width: 24,
-    justifyContent: 'flex-end',
-  },
-  bar: {
-    width: '100%',
-    borderRadius: borderRadius.sm,
-    minHeight: 4,
-  },
-  barLabel: {
-    fontSize: fontSize.xs,
-    marginTop: spacing.sm,
-  },
-  emotionsCard: {
-    marginBottom: spacing.xl,
-  },
-  emotionsList: {
-    gap: spacing.md,
-  },
-  emotionRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  emotionInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  emotionDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-  },
-  emotionName: {
-    fontSize: fontSize.base,
-    fontWeight: fontWeight.medium,
-  },
-  emotionCount: {
-    fontSize: fontSize.sm,
-  },
-  sectionTitle: {
-    fontSize: fontSize.lg,
-    fontWeight: fontWeight.semibold,
-    marginBottom: spacing.md,
-  },
-  insightCard: {
-    marginBottom: spacing.md,
-  },
-  insightContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  insightIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing.md,
-  },
-  insightText: {
-    flex: 1,
-  },
-  insightTitle: {
-    fontSize: fontSize.base,
-    fontWeight: fontWeight.semibold,
-    marginBottom: spacing.xs,
-  },
-  insightDescription: {
-    fontSize: fontSize.sm,
-    lineHeight: 20,
-  },
+  container: { flex: 1 },
+  scrollContent: { padding: spacing.xl, paddingTop: 0, paddingBottom: 80 },
+  rangeRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.xl },
+  rangeButton: { flex: 1, paddingVertical: spacing.sm, borderRadius: borderRadius.pill, alignItems: 'center' },
+  rangeText: { fontSize: fontSize.sm, fontWeight: fontWeight.medium },
+  statsRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.lg },
+  statCard: { flex: 1, alignItems: 'center' },
+  statValue: { fontSize: fontSize.lg, fontWeight: fontWeight.bold },
+  statLabel: { fontSize: fontSize.xs, marginTop: 2 },
+  card: { marginBottom: spacing.lg },
+  cardTitle: { fontSize: fontSize.md, fontWeight: fontWeight.semibold, marginBottom: spacing.lg },
+  chart: { flexDirection: 'row', justifyContent: 'space-between', height: 150, alignItems: 'flex-end' },
+  barColumn: { flex: 1, alignItems: 'center', height: '100%' },
+  barTrack: { flex: 1, width: 20, justifyContent: 'flex-end' },
+  bar: { width: '100%', borderRadius: borderRadius.sm },
+  barLabel: { fontSize: fontSize.xs, marginTop: spacing.sm },
+  note: { fontSize: fontSize.xs, marginTop: spacing.md },
+  emotionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
+  emotionDot: { width: 12, height: 12, borderRadius: 6 },
+  emotionName: { width: 80, fontSize: fontSize.base, fontWeight: fontWeight.medium },
+  emotionTrack: { flex: 1, height: 8, borderRadius: 4, overflow: 'hidden' },
+  emotionFill: { height: 8, borderRadius: 4 },
+  emotionCount: { width: 28, textAlign: 'right', fontSize: fontSize.sm },
 });
 
 export default InsightsScreen;

@@ -1,194 +1,113 @@
-import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Search, ChevronRight, GraduationCap } from 'lucide-react-native';
+import React, { useMemo, useState } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Search, GraduationCap, Check } from 'lucide-react-native';
 
-import { GradientBackground, Button, Input, Card } from '../../components';
-import { useAppStore, useAuthStore } from '../../store';
-import { supabase } from '../../services/supabase';
-import { 
-  fontSize, 
-  fontWeight, 
-  spacing, 
-  borderRadius, 
-  lightTheme, 
-  darkTheme,
-  colors,
-  SCHOOLS,
-} from '../../constants';
-import { OnboardingStackParamList } from '../../navigation/OnboardingNavigator';
+import { Card, Input, StateView } from '../../components';
+import { useAppStore } from '../../store';
+import { useCurrentUser, useSetMySchool } from '../../api/profile';
+import { useSchools } from '../../api/tenant';
+import { signOut } from '../../api/auth';
+import { errorMessage } from '../../api/errors';
+import { borderRadius, colors, darkTheme, fontSize, fontWeight, lightTheme, spacing } from '../../constants';
+import type { OnboardingScreenProps } from '../../navigation/types';
+import { OnboardingLayout } from './OnboardingLayout';
 
-type SchoolSelectionScreenNavigationProp = NativeStackNavigationProp<
-  OnboardingStackParamList,
-  'SchoolSelection'
->;
-
-interface SchoolSelectionScreenProps {
-  navigation: SchoolSelectionScreenNavigationProp;
-}
-
-export function SchoolSelectionScreen({ navigation }: SchoolSelectionScreenProps) {
+export function SchoolSelectionScreen({ navigation }: OnboardingScreenProps<'SchoolSelection'>) {
   const darkMode = useAppStore((state) => state.darkMode);
-  const { user, setUser } = useAuthStore();
   const theme = darkMode ? darkTheme : lightTheme;
+  const user = useCurrentUser();
+  const schools = useSchools();
+  const setMySchool = useSetMySchool();
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedSchool, setSelectedSchool] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [search, setSearch] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(user?.school_id ?? null);
 
-  const filteredSchools = SCHOOLS.filter((school) =>
-    school.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    school.shortName.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (schools.data ?? []).filter(
+      (s) => !q || s.name.toLowerCase().includes(q) || (s.short_name ?? '').toLowerCase().includes(q)
+    );
+  }, [schools.data, search]);
 
   const handleContinue = async () => {
-    if (!selectedSchool || !user) return;
-
-    setLoading(true);
-    try {
-      await supabase
-        .from('users')
-        .update({ school: selectedSchool })
-        .eq('id', user.id);
-
-      setUser({ ...user, school: selectedSchool });
-      navigation.navigate('ResidentVerification');
-    } catch (error) {
-      console.error('Error updating school:', error);
-    } finally {
-      setLoading(false);
-    }
+    if (!selectedId) return;
+    if (selectedId !== user?.school_id) await setMySchool.mutateAsync(selectedId);
+    navigation.navigate('ResidentVerification');
   };
 
   return (
-    <GradientBackground>
-      <SafeAreaView style={styles.container}>
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Header */}
-          <View style={styles.header}>
-            <Text style={[styles.greeting, { color: theme.text.purple }]}>
-              Hey, {user?.name || 'Friend'}!
-            </Text>
-            <Text style={[styles.title, { color: theme.text.primary }]}>
-              What school do you attend?
-            </Text>
-            <Text style={[styles.subtitle, { color: theme.text.secondary }]}>
-              This helps us personalize your experience and connect you with campus resources.
-            </Text>
-          </View>
+    <OnboardingLayout
+      step={1}
+      title={`Hey ${user?.name?.split(' ')[0] || 'there'}, where do you live on campus?`}
+      subtitle="Choose your school to connect with your residence community."
+      primaryLabel="Continue"
+      onPrimary={() => handleContinue().catch(() => undefined)}
+      primaryDisabled={!selectedId}
+      primaryLoading={setMySchool.isPending}
+      error={setMySchool.isError ? errorMessage(setMySchool.error) : null}
+      skipLabel="Sign out"
+      onSkip={() => signOut()}
+    >
+      <Input
+        value={search}
+        onChangeText={setSearch}
+        placeholder="Search for your school"
+        leftIcon={<Search size={20} color={theme.text.muted} />}
+        accessibilityLabel="Search schools"
+      />
 
-          {/* Search */}
-          <Input
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            placeholder="Search for your school..."
-            leftIcon={<Search size={20} color={theme.text.muted} />}
-            style={styles.searchInput}
-          />
+      {schools.isLoading && <StateView loading />}
+      {schools.isError && (
+        <StateView title="Couldn't load schools" message={errorMessage(schools.error)} actionLabel="Try again" onAction={() => schools.refetch()} />
+      )}
+      {schools.isSuccess && filtered.length === 0 && (
+        <Text style={[styles.empty, { color: theme.text.secondary }]}>
+          {schools.data.length === 0
+            ? 'Campaura is not open at any schools yet.'
+            : "We couldn't find that school. Campaura is in a small pilot right now."}
+        </Text>
+      )}
 
-          {/* School List */}
-          <View style={styles.schoolList}>
-            {filteredSchools.map((school) => (
-              <TouchableOpacity
-                key={school.name}
-                onPress={() => setSelectedSchool(school.name)}
-                activeOpacity={0.7}
-              >
-                <Card
-                  variant={selectedSchool === school.name ? 'gradient' : 'default'}
-                  padding="md"
-                  style={[
-                    styles.schoolCard,
-                    selectedSchool === school.name && styles.selectedCard,
-                  ]}
-                >
-                  <View style={styles.schoolContent}>
-                    <View style={[styles.iconContainer, { backgroundColor: theme.background.card }]}>
-                      <GraduationCap size={24} color={theme.text.accent} />
-                    </View>
-                    <View style={styles.schoolInfo}>
-                      <Text style={[styles.schoolName, { color: selectedSchool === school.name ? colors.white : theme.text.primary }]}>
-                        {school.name}
-                      </Text>
-                      <Text style={[styles.schoolShort, { color: selectedSchool === school.name ? 'rgba(255,255,255,0.8)' : theme.text.secondary }]}>
-                        {school.shortName}
-                      </Text>
-                    </View>
-                    <ChevronRight size={20} color={selectedSchool === school.name ? colors.white : theme.text.muted} />
+      <View style={styles.list}>
+        {filtered.map((school) => {
+          const selected = selectedId === school.id;
+          return (
+            <TouchableOpacity
+              key={school.id}
+              onPress={() => setSelectedId(school.id)}
+              activeOpacity={0.7}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
+              accessibilityLabel={school.name}
+            >
+              <Card variant={selected ? 'gradient' : 'default'} padding="md">
+                <View style={styles.row}>
+                  <View style={[styles.icon, { backgroundColor: theme.background.card }]}>
+                    <GraduationCap size={24} color={theme.text.accent} />
                   </View>
-                </Card>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </ScrollView>
-
-        {/* Continue Button */}
-        <View style={styles.footer}>
-          <Button
-            title="Continue"
-            onPress={handleContinue}
-            loading={loading}
-            disabled={!selectedSchool}
-            fullWidth
-          />
-        </View>
-      </SafeAreaView>
-    </GradientBackground>
+                  <View style={styles.info}>
+                    <Text style={[styles.name, { color: selected ? colors.white : theme.text.primary }]}>{school.name}</Text>
+                    {!!school.short_name && (
+                      <Text style={[styles.short, { color: selected ? 'rgba(255,255,255,0.8)' : theme.text.secondary }]}>
+                        {school.short_name}
+                      </Text>
+                    )}
+                  </View>
+                  {selected && <Check size={20} color={colors.white} />}
+                </View>
+              </Card>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </OnboardingLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: spacing.xl,
-    paddingBottom: 100,
-  },
-  header: {
-    marginBottom: spacing.xl,
-  },
-  greeting: {
-    fontSize: fontSize.lg,
-    fontWeight: fontWeight.medium,
-    marginBottom: spacing.sm,
-  },
-  title: {
-    fontSize: fontSize.xxl,
-    fontWeight: fontWeight.bold,
-    marginBottom: spacing.sm,
-  },
-  subtitle: {
-    fontSize: fontSize.base,
-    lineHeight: 24,
-  },
-  searchInput: {
-    marginBottom: spacing.lg,
-  },
-  schoolList: {
-    gap: spacing.md,
-  },
-  schoolCard: {
-    marginBottom: spacing.sm,
-  },
-  selectedCard: {
-    borderWidth: 0,
-  },
-  schoolContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  iconContainer: {
+  list: { gap: spacing.md },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  icon: {
     width: 48,
     height: 48,
     borderRadius: borderRadius.md,
@@ -196,25 +115,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: spacing.md,
   },
-  schoolInfo: {
-    flex: 1,
-  },
-  schoolName: {
-    fontSize: fontSize.md,
-    fontWeight: fontWeight.medium,
-  },
-  schoolShort: {
-    fontSize: fontSize.sm,
-    marginTop: spacing.xs,
-  },
-  footer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    padding: spacing.xl,
-    paddingBottom: spacing.xxxl,
-  },
+  info: { flex: 1 },
+  name: { fontSize: fontSize.md, fontWeight: fontWeight.medium },
+  short: { fontSize: fontSize.sm, marginTop: spacing.xs },
+  empty: { fontSize: fontSize.base, textAlign: 'center', marginVertical: spacing.xl },
 });
 
 export default SchoolSelectionScreen;

@@ -1,197 +1,142 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  RefreshControl,
-} from 'react-native';
+import React from 'react';
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Calendar, Users, Megaphone, ChevronRight } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Calendar, Megaphone, Plus, Users } from 'lucide-react-native';
 
-import { GradientBackground, Card } from '../../components';
-import { useAppStore, useAuthStore } from '../../store';
-import { fetchUpcomingEvents, fetchAnnouncements } from '../../services/residenceLife';
-import {
-  fontSize,
-  fontWeight,
-  spacing,
-  borderRadius,
-  lightTheme,
-  darkTheme,
-  colors,
-  gradients,
-} from '../../constants';
-import { RootStackParamList } from '../../navigation/AppNavigator';
-import { CampusEvent, Announcement } from '../../types';
+import { Card, GradientBackground, StateView } from '../../components';
+import { useAppStore } from '../../store';
+import { useCurrentUser, useRoles } from '../../api/profile';
+import { useAnnouncementsFeed } from '../../api/announcements';
+import { errorMessage } from '../../api/errors';
+import { colors, darkTheme, fontSize, fontWeight, gradients, lightTheme, spacing } from '../../constants';
+import type { Announcement } from '../../types';
+
+const AUDIENCE_LABELS: Record<string, string> = {
+  all: 'Everyone',
+  campus: 'Your campus',
+  residence_hall: 'Your hall',
+  ras: 'Staff',
+};
 
 export function CommunityScreen() {
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const navigation = useNavigation();
   const darkMode = useAppStore((state) => state.darkMode);
-  const { user } = useAuthStore();
   const theme = darkMode ? darkTheme : lightTheme;
+  const user = useCurrentUser();
+  const { isStaffView } = useRoles();
+  const feed = useAnnouncementsFeed();
 
-  const [events, setEvents] = useState<CampusEvent[]>([]);
-  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
-  const [refreshing, setRefreshing] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      const [evts, anns] = await Promise.all([
-        fetchUpcomingEvents(),
-        fetchAnnouncements(5),
-      ]);
-      setEvents(evts.slice(0, 3));
-      setAnnouncements(anns);
-    } catch (err) {
-      console.error('Error loading community data:', err);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
-  };
-
-  const formatDate = (iso: string) =>
-    new Date(iso).toLocaleDateString(undefined, {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-    });
+  const announcements = feed.data?.pages.flat() ?? [];
 
   const shortcuts = [
     {
-      title: 'Campus Events',
-      description: 'Browse and RSVP to events',
+      title: 'Events',
+      description: 'Browse and RSVP',
       icon: Calendar,
       onPress: () => navigation.navigate('Events'),
       gradient: darkMode ? gradients.wellness.social.dark : gradients.wellness.social.light,
     },
     {
       title: 'Groups',
-      description: 'Find study buddies & interest groups',
+      description: 'Study and interest groups',
       icon: Users,
       onPress: () => navigation.navigate('StudyBuddies'),
       gradient: darkMode ? gradients.wellness.focus.dark : gradients.wellness.focus.light,
     },
   ];
 
+  const header = (
+    <>
+      <Text style={[styles.title, { color: theme.text.primary }]} accessibilityRole="header">
+        Community
+      </Text>
+      <Text style={[styles.subtitle, { color: theme.text.secondary }]}>
+        {user?.residence_hall ? `What's happening around ${user.residence_hall}` : "What's happening around campus"}
+      </Text>
+
+      <View style={styles.shortcutRow}>
+        {shortcuts.map(({ title, description, icon: Icon, onPress, gradient }) => (
+          <TouchableOpacity key={title} style={styles.shortcutWrap} onPress={onPress} accessibilityRole="button">
+            <Card variant="default" padding="lg" style={styles.shortcutCard}>
+              <LinearGradient colors={gradient} style={styles.shortcutIcon}>
+                <Icon size={22} color={colors.white} />
+              </LinearGradient>
+              <Text style={[styles.shortcutTitle, { color: theme.text.primary }]}>{title}</Text>
+              <Text style={[styles.shortcutDesc, { color: theme.text.secondary }]}>{description}</Text>
+            </Card>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      <View style={styles.sectionHeader}>
+        <Text style={[styles.sectionTitle, { color: theme.text.purple }]} accessibilityRole="header">
+          Announcements
+        </Text>
+        {isStaffView && (
+          <TouchableOpacity
+            onPress={() => navigation.navigate('AdminAnnouncements')}
+            style={styles.newButton}
+            accessibilityRole="button"
+            accessibilityLabel="New announcement"
+          >
+            <Plus size={16} color={theme.text.accent} />
+            <Text style={[styles.newText, { color: theme.text.accent }]}>New</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+    </>
+  );
+
+  const renderItem = ({ item }: { item: Announcement }) => (
+    <Card variant="default" padding="md" style={styles.announcementCard}>
+      <View style={styles.announcementHeader}>
+        <Megaphone size={16} color={theme.text.accent} />
+        <Text style={[styles.announcementTitle, { color: theme.text.primary }]}>{item.title}</Text>
+      </View>
+      <Text style={[styles.announcementBody, { color: theme.text.secondary }]}>{item.content}</Text>
+      <Text style={[styles.announcementMeta, { color: theme.text.muted }]}>
+        {[
+          item.created_at ? new Date(item.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : null,
+          item.target_audience ? AUDIENCE_LABELS[item.target_audience] : null,
+          item.target_residence_hall,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </Text>
+    </Card>
+  );
+
   return (
     <GradientBackground>
       <SafeAreaView style={styles.container} edges={['top']}>
-        <ScrollView
+        <FlatList
+          data={announcements}
+          keyExtractor={(item) => item.id}
+          renderItem={renderItem}
+          ListHeaderComponent={header}
+          ListEmptyComponent={
+            feed.isLoading ? (
+              <StateView loading />
+            ) : feed.isError ? (
+              <StateView title="Couldn't load announcements" message={errorMessage(feed.error)} actionLabel="Try again" onAction={() => feed.refetch()} />
+            ) : (
+              <Card variant="default" padding="lg" style={styles.emptyCard}>
+                <Megaphone size={28} color={theme.text.muted} />
+                <Text style={[styles.emptyText, { color: theme.text.secondary }]}>No announcements right now.</Text>
+              </Card>
+            )
+          }
+          ListFooterComponent={feed.isFetchingNextPage ? <ActivityIndicator color={theme.text.accent} style={styles.footer} /> : undefined}
+          onEndReached={() => {
+            if (feed.hasNextPage && !feed.isFetchingNextPage) feed.fetchNextPage();
+          }}
+          onEndReachedThreshold={0.5}
+          refreshControl={<RefreshControl refreshing={feed.isRefetching} onRefresh={() => void feed.refetch()} tintColor={theme.text.accent} />}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.accent} />
-          }
-        >
-          <Text style={[styles.title, { color: theme.text.primary }]}>Community</Text>
-          <Text style={[styles.subtitle, { color: theme.text.secondary }]}>
-            {user?.residence_hall
-              ? `What's happening around ${user.residence_hall}`
-              : "What's happening around campus"}
-          </Text>
-
-          {/* Shortcuts */}
-          <View style={styles.shortcutRow}>
-            {shortcuts.map((s) => {
-              const Icon = s.icon;
-              return (
-                <TouchableOpacity key={s.title} style={styles.shortcutWrap} onPress={s.onPress}>
-                  <Card variant="default" padding="lg" style={styles.shortcutCard}>
-                    <LinearGradient colors={s.gradient} style={styles.shortcutIcon}>
-                      <Icon size={22} color={colors.white} />
-                    </LinearGradient>
-                    <Text style={[styles.shortcutTitle, { color: theme.text.primary }]}>{s.title}</Text>
-                    <Text style={[styles.shortcutDesc, { color: theme.text.secondary }]}>
-                      {s.description}
-                    </Text>
-                  </Card>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          {/* Upcoming events */}
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>Upcoming Events</Text>
-            <TouchableOpacity onPress={() => navigation.navigate('Events')}>
-              <Text style={[styles.seeAll, { color: theme.text.accent }]}>See all</Text>
-            </TouchableOpacity>
-          </View>
-          {events.length === 0 ? (
-            <Card variant="default" padding="lg" style={styles.emptyCard}>
-              <Text style={[styles.emptyText, { color: theme.text.secondary }]}>
-                No upcoming events yet. Check back soon!
-              </Text>
-            </Card>
-          ) : (
-            events.map((event) => (
-              <TouchableOpacity key={event.id} onPress={() => navigation.navigate('Events')}>
-                <Card variant="default" padding="md" style={styles.eventCard}>
-                  <View style={styles.eventRow}>
-                    <View style={[styles.eventDate, { backgroundColor: theme.background.card }]}>
-                      <Calendar size={18} color={theme.text.accent} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.eventTitle, { color: theme.text.primary }]} numberOfLines={1}>
-                        {event.title}
-                      </Text>
-                      <Text style={[styles.eventMeta, { color: theme.text.secondary }]} numberOfLines={1}>
-                        {formatDate(event.starts_at)}
-                        {event.location_text ? ` • ${event.location_text}` : ''}
-                      </Text>
-                    </View>
-                    <ChevronRight size={18} color={theme.text.muted} />
-                  </View>
-                </Card>
-              </TouchableOpacity>
-            ))
-          )}
-
-          {/* Announcements feed */}
-          <Text style={[styles.sectionTitle, { color: theme.text.purple, marginTop: spacing.xl }]}>
-            Announcements
-          </Text>
-          {announcements.length === 0 ? (
-            <Card variant="default" padding="lg" style={styles.emptyCard}>
-              <Megaphone size={28} color={theme.text.muted} />
-              <Text style={[styles.emptyText, { color: theme.text.secondary }]}>
-                No announcements right now.
-              </Text>
-            </Card>
-          ) : (
-            announcements.map((a) => (
-              <Card key={a.id} variant="default" padding="md" style={styles.announcementCard}>
-                <View style={styles.announcementHeader}>
-                  <Megaphone size={16} color={theme.text.accent} />
-                  <Text style={[styles.announcementTitle, { color: theme.text.primary }]}>
-                    {a.title}
-                  </Text>
-                </View>
-                <Text style={[styles.announcementBody, { color: theme.text.secondary }]} numberOfLines={3}>
-                  {a.content}
-                </Text>
-                <Text style={[styles.announcementDate, { color: theme.text.muted }]}>
-                  {new Date(a.created_at).toLocaleDateString()}
-                </Text>
-              </Card>
-            ))
-          )}
-        </ScrollView>
+        />
       </SafeAreaView>
     </GradientBackground>
   );
@@ -209,20 +154,17 @@ const styles = StyleSheet.create({
   shortcutTitle: { fontSize: fontSize.md, fontWeight: fontWeight.semibold },
   shortcutDesc: { fontSize: fontSize.xs },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.md },
-  sectionTitle: { fontSize: fontSize.lg, fontWeight: fontWeight.semibold, marginBottom: spacing.md },
-  seeAll: { fontSize: fontSize.sm, fontWeight: fontWeight.medium },
-  emptyCard: { alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
+  sectionTitle: { fontSize: fontSize.lg, fontWeight: fontWeight.semibold },
+  newButton: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: spacing.xs },
+  newText: { fontSize: fontSize.sm, fontWeight: fontWeight.semibold },
+  emptyCard: { alignItems: 'center', gap: spacing.sm },
   emptyText: { fontSize: fontSize.base, textAlign: 'center' },
-  eventCard: { marginBottom: spacing.sm },
-  eventRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  eventDate: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  eventTitle: { fontSize: fontSize.base, fontWeight: fontWeight.medium },
-  eventMeta: { fontSize: fontSize.xs, marginTop: 2 },
   announcementCard: { marginBottom: spacing.sm },
   announcementHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs },
   announcementTitle: { fontSize: fontSize.base, fontWeight: fontWeight.semibold, flex: 1 },
   announcementBody: { fontSize: fontSize.sm, lineHeight: 20 },
-  announcementDate: { fontSize: fontSize.xs, marginTop: spacing.sm },
+  announcementMeta: { fontSize: fontSize.xs, marginTop: spacing.sm },
+  footer: { marginVertical: spacing.lg },
 });
 
 export default CommunityScreen;

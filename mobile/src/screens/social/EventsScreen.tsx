@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -20,15 +20,10 @@ import * as ImagePicker from 'expo-image-picker';
 import { ArrowLeft, Calendar, MapPin, Clock, Plus, X, ImagePlus } from 'lucide-react-native';
 
 import { GradientBackground, Card, Button, Input } from '../../components';
-import { useAppStore, useAuthStore } from '../../store';
-import {
-  fetchUpcomingEvents,
-  fetchMyRSVPs,
-  setRSVP,
-  cancelRSVP,
-  createEvent,
-  uploadEventPoster,
-} from '../../services/residenceLife';
+import { useAppStore } from '../../store';
+import { useCreateEvent, useMyRsvps, useToggleRsvp, useUpcomingEvents } from '../../api/events';
+import { useCurrentUser, useRoles } from '../../api/profile';
+import { errorMessage } from '../../api/errors';
 import {
   fontSize,
   fontWeight,
@@ -37,79 +32,38 @@ import {
   darkTheme,
   colors,
 } from '../../constants';
-import { CampusEvent, EventRSVP, RsvpStatus } from '../../types';
+import type { RsvpStatus } from '../../types';
 
 export function EventsScreen() {
   const navigation = useNavigation();
   const darkMode = useAppStore((state) => state.darkMode);
-  const { user, isStaffView } = useAuthStore();
+  const user = useCurrentUser();
+  const { isStaffView: canCreate } = useRoles();
   const theme = darkMode ? darkTheme : lightTheme;
-  const canCreate = isStaffView();
 
-  const [events, setEvents] = useState<CampusEvent[]>([]);
-  const [rsvps, setRsvps] = useState<Record<string, RsvpStatus>>({});
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const eventsQuery = useUpcomingEvents();
+  const events = eventsQuery.data ?? [];
+  const loading = eventsQuery.isLoading;
+  const rsvps = useMyRsvps().data ?? {};
+  const toggleRsvp = useToggleRsvp();
+  const createEvent = useCreateEvent();
+  const creating = createEvent.isPending;
 
   const [showCreate, setShowCreate] = useState(false);
-  const [creating, setCreating] = useState(false);
+  const [forMyHall, setForMyHall] = useState(true);
   const [form, setForm] = useState({ title: '', description: '', location: '' });
   const [startsAt, setStartsAt] = useState<Date | null>(null);
   const [showPicker, setShowPicker] = useState(false);
   const [pickerMode, setPickerMode] = useState<'date' | 'time'>('date');
   const [posterUri, setPosterUri] = useState<string | null>(null);
   const [posterBase64, setPosterBase64] = useState<string | null>(null);
-  const [posterExt, setPosterExt] = useState<string>('jpg');
+  const [posterExt, setPosterExt] = useState<'jpg' | 'png'>('jpg');
 
-  const load = useCallback(async () => {
-    try {
-      const [evts, myRsvps] = await Promise.all([
-        fetchUpcomingEvents(),
-        user ? fetchMyRSVPs(user.id) : Promise.resolve([] as EventRSVP[]),
-      ]);
-      setEvents(evts);
-      const map: Record<string, RsvpStatus> = {};
-      myRsvps.forEach((r) => {
-        map[r.event_id] = r.status;
-      });
-      setRsvps(map);
-    } catch (err) {
-      console.error('Error loading events:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [user]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
-  };
-
-  const handleRSVP = async (eventId: string, status: RsvpStatus) => {
-    if (!user) return;
-    const current = rsvps[eventId];
-    try {
-      if (current === status) {
-        await cancelRSVP(eventId, user.id);
-        setRsvps((prev) => {
-          const next = { ...prev };
-          delete next[eventId];
-          return next;
-        });
-      } else {
-        await setRSVP(eventId, user.id, status);
-        setRsvps((prev) => ({ ...prev, [eventId]: status }));
-      }
-    } catch (err) {
-      console.error('Error updating RSVP:', err);
-      Alert.alert('Error', 'Could not update your RSVP. Please try again.');
-    }
-  };
+  const handleRSVP = (eventId: string, status: RsvpStatus) =>
+    toggleRsvp.mutate(
+      { eventId, status },
+      { onError: (err) => Alert.alert('Could not update your RSVP', errorMessage(err)) }
+    );
 
   const openPicker = () => {
     setPickerMode('date');
@@ -173,34 +127,25 @@ export function EventsScreen() {
   };
 
   const handleCreate = async () => {
-    if (!user || !form.title.trim() || !startsAt) {
+    if (!form.title.trim() || !startsAt) {
       Alert.alert('Missing info', 'A title and start date/time are required.');
       return;
     }
-    setCreating(true);
+    const hallId = forMyHall ? user?.residence_hall_id ?? null : null;
     try {
-      let imageUrl: string | undefined;
-      if (posterBase64) {
-        imageUrl = await uploadEventPoster(user.id, posterBase64, posterExt);
-      }
-      await createEvent({
+      await createEvent.mutateAsync({
         title: form.title.trim(),
-        description: form.description.trim() || undefined,
-        location_text: form.location.trim() || undefined,
+        description: form.description.trim() || null,
+        location_text: form.location.trim() || null,
         starts_at: startsAt.toISOString(),
-        created_by: user.id,
-        target_audience: user.residence_hall_id ? 'residence_hall' : 'all',
-        target_residence_hall_id: user.residence_hall_id,
-        image_url: imageUrl,
+        target_audience: hallId ? 'residence_hall' : 'all',
+        target_residence_hall_id: hallId,
+        poster: posterBase64 ? { base64: posterBase64, ext: posterExt } : null,
       });
       setShowCreate(false);
       resetForm();
-      await load();
     } catch (err) {
-      console.error('Error creating event:', err);
-      Alert.alert('Error', 'Could not create the event.');
-    } finally {
-      setCreating(false);
+      Alert.alert('Could not create the event', errorMessage(err));
     }
   };
 
@@ -222,7 +167,7 @@ export function EventsScreen() {
           <TouchableOpacity onPress={() => navigation.goBack()}>
             <ArrowLeft size={24} color={theme.text.primary} />
           </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: theme.text.primary }]}>Campus Events</Text>
+          <Text style={[styles.headerTitle, { color: theme.text.primary }]}>Events</Text>
           {canCreate ? (
             <TouchableOpacity onPress={() => setShowCreate(true)}>
               <Plus size={24} color={theme.text.accent} />
@@ -241,7 +186,7 @@ export function EventsScreen() {
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
             refreshControl={
-              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.text.accent} />
+              <RefreshControl refreshing={eventsQuery.isRefetching} onRefresh={() => void eventsQuery.refetch()} tintColor={theme.text.accent} />
             }
           >
             {events.length === 0 && (
@@ -408,6 +353,33 @@ export function EventsScreen() {
                     onPress={() => setShowPicker(false)}
                     style={{ marginTop: spacing.sm }}
                   />
+                )}
+
+                {!!user?.residence_hall_id && (
+                  <>
+                    <Text style={[styles.fieldLabel, { color: theme.text.secondary }]}>Who's invited</Text>
+                    <View style={styles.rsvpRow}>
+                      {[
+                        { value: true, label: user.residence_hall ?? 'My hall' },
+                        { value: false, label: 'Everyone at school' },
+                      ].map((option) => {
+                        const active = forMyHall === option.value;
+                        return (
+                          <TouchableOpacity
+                            key={option.label}
+                            onPress={() => setForMyHall(option.value)}
+                            style={[styles.rsvpButton, { backgroundColor: active ? theme.text.accent : theme.background.secondary }]}
+                            accessibilityRole="radio"
+                            accessibilityState={{ selected: active }}
+                          >
+                            <Text style={[styles.rsvpText, { color: active ? colors.white : theme.text.secondary }]} numberOfLines={1}>
+                              {option.label}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </>
                 )}
 
                 <Button

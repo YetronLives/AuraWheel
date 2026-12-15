@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -15,129 +15,89 @@ import { useNavigation } from '@react-navigation/native';
 import { ArrowLeft, Play, Square, MapPin, CheckCircle2, AlertTriangle, Plus, X } from 'lucide-react-native';
 
 import { GradientBackground, Card, Button, Input } from '../../components';
-import { useAppStore, useAuthStore } from '../../store';
+import { useAppStore } from '../../store';
+import { useCurrentUser } from '../../api/profile';
 import {
-  fetchActiveDutyShift,
-  fetchDutyShifts,
-  startDutyShift,
-  endDutyShift,
-  fetchRounds,
-  createRoundsEntry,
-} from '../../services/staffTools';
+  activeShift as findActiveShift,
+  useAddRoundsEntry,
+  useDutyShifts,
+  useEndDuty,
+  useRounds,
+  useStartDuty,
+} from '../../api/staff';
+import { errorMessage } from '../../api/errors';
 import { fontSize, fontWeight, spacing, lightTheme, darkTheme, colors } from '../../constants';
-import { DutyShift, RoundsEntry, RoundsStatus } from '../../types';
+import type { RoundsStatus } from '../../types';
 
-const fmtTime = (iso?: string) =>
+const fmtTime = (iso?: string | null) =>
   iso ? new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '--';
-const fmtDate = (iso?: string) => (iso ? new Date(iso).toLocaleDateString() : '');
+const fmtDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString() : '');
 
 export function DutyLogScreen() {
   const navigation = useNavigation();
   const darkMode = useAppStore((state) => state.darkMode);
-  const { user } = useAuthStore();
+  const user = useCurrentUser();
   const theme = darkMode ? darkTheme : lightTheme;
 
-  const [activeShift, setActiveShift] = useState<DutyShift | null>(null);
-  const [shifts, setShifts] = useState<DutyShift[]>([]);
-  const [rounds, setRounds] = useState<RoundsEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const shiftsQuery = useDutyShifts();
+  const shifts = shiftsQuery.data ?? [];
+  const activeShift = findActiveShift(shiftsQuery.data);
+  const roundsQuery = useRounds(activeShift?.id ?? null);
+  const rounds = roundsQuery.data ?? [];
+  const loading = shiftsQuery.isLoading;
+  const startDuty = useStartDuty();
+  const endDuty = useEndDuty();
+  const addRound = useAddRoundsEntry();
+  const busy = startDuty.isPending || endDuty.isPending;
+  const savingRound = addRound.isPending;
 
   const [showRound, setShowRound] = useState(false);
   const [roundNote, setRoundNote] = useState('');
   const [roundLocation, setRoundLocation] = useState('');
   const [roundStatus, setRoundStatus] = useState<RoundsStatus>('ok');
-  const [savingRound, setSavingRound] = useState(false);
 
-  const load = useCallback(async () => {
-    if (!user) return;
-    try {
-      const [active, allShifts] = await Promise.all([
-        fetchActiveDutyShift(user.id),
-        fetchDutyShifts(user.id),
-      ]);
-      setActiveShift(active);
-      setShifts(allShifts);
-      const roundEntries = await fetchRounds(user.id, active?.id);
-      setRounds(roundEntries);
-    } catch (err) {
-      console.error('Error loading duty data:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [user]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
+  const refreshing = shiftsQuery.isRefetching || roundsQuery.isRefetching;
+  const onRefresh = () => {
+    void shiftsQuery.refetch();
+    void roundsQuery.refetch();
   };
 
-  const handleStart = async () => {
-    if (!user) return;
-    setBusy(true);
-    try {
-      const shift = await startDutyShift(user.id, undefined, user.residence_hall_id);
-      setActiveShift(shift);
-      await load();
-    } catch (err) {
-      console.error('Error starting duty:', err);
-      Alert.alert('Error', 'Could not start your shift.');
-    } finally {
-      setBusy(false);
-    }
-  };
+  const handleStart = () =>
+    startDuty.mutate(
+      { residenceHallId: user?.residence_hall_id ?? null },
+      { onError: (err) => Alert.alert('Could not start your shift', errorMessage(err)) }
+    );
 
-  const handleEnd = async () => {
+  const handleEnd = () => {
     if (!activeShift) return;
     Alert.alert('End shift', 'End your current duty shift?', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'End shift',
         style: 'destructive',
-        onPress: async () => {
-          setBusy(true);
-          try {
-            await endDutyShift(activeShift.id);
-            setActiveShift(null);
-            await load();
-          } catch (err) {
-            console.error('Error ending duty:', err);
-            Alert.alert('Error', 'Could not end your shift.');
-          } finally {
-            setBusy(false);
-          }
-        },
+        onPress: () =>
+          endDuty.mutate(activeShift.id, {
+            onError: (err) => Alert.alert('Could not end your shift', errorMessage(err)),
+          }),
       },
     ]);
   };
 
   const handleAddRound = async () => {
-    if (!user || !roundNote.trim()) return;
-    setSavingRound(true);
+    if (!roundNote.trim()) return;
     try {
-      const entry = await createRoundsEntry({
-        staff_id: user.id,
-        duty_shift_id: activeShift?.id,
-        location_text: roundLocation.trim() || undefined,
-        note: roundNote.trim(),
+      await addRound.mutateAsync({
+        shiftId: activeShift?.id,
+        locationText: roundLocation,
+        note: roundNote,
         status: roundStatus,
       });
-      setRounds((prev) => [entry, ...prev]);
       setRoundNote('');
       setRoundLocation('');
       setRoundStatus('ok');
       setShowRound(false);
     } catch (err) {
-      console.error('Error logging round:', err);
-      Alert.alert('Error', 'Could not log this round.');
-    } finally {
-      setSavingRound(false);
+      Alert.alert('Could not log this round', errorMessage(err));
     }
   };
 

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React from 'react';
 import {
   View,
   Text,
@@ -13,13 +13,9 @@ import { useNavigation } from '@react-navigation/native';
 import { ArrowLeft, Users, AlertTriangle, Activity, TrendingUp } from 'lucide-react-native';
 
 import { GradientBackground, Card } from '../../components';
-import { useAppStore, useAuthStore } from '../../store';
-import {
-  fetchResidentMoodTrend,
-  fetchResidentEngagement,
-  ResidentMoodTrendPoint,
-  ResidentEngagement,
-} from '../../services/residenceLife';
+import { useAppStore } from '../../store';
+import { useCurrentUser, useRoles } from '../../api/profile';
+import { useResidentMoodTrend, useStaffDashboardStats } from '../../api/staff';
 import {
   fontSize,
   fontWeight,
@@ -32,37 +28,27 @@ import {
 export function RAStatsScreen() {
   const navigation = useNavigation();
   const darkMode = useAppStore((state) => state.darkMode);
-  const { user } = useAuthStore();
+  const user = useCurrentUser();
+  const { isSupervisor } = useRoles();
   const theme = darkMode ? darkTheme : lightTheme;
 
-  const [trend, setTrend] = useState<ResidentMoodTrendPoint[]>([]);
-  const [engagement, setEngagement] = useState<ResidentEngagement | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      const [trendData, engagementData] = await Promise.all([
-        fetchResidentMoodTrend(14),
-        fetchResidentEngagement(),
-      ]);
-      setTrend(trendData);
-      setEngagement(engagementData);
-    } catch (err) {
-      console.error('Error loading RA stats:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
+  const trendQuery = useResidentMoodTrend(14);
+  const statsQuery = useStaffDashboardStats();
+  const trend = (trendQuery.data ?? []).map((p) => ({ date: p.day, avgScore: p.avg_score, entries: p.entries }));
+  const stats7d = statsQuery.data;
+  const engagement = stats7d
+    ? {
+        residentCount: stats7d.resident_count,
+        openAlerts: stats7d.open_flags,
+        checkInsLast7d: stats7d.check_ins_7d,
+        topEmotions: stats7d.top_emotions ?? [],
+      }
+    : null;
+  const loading = trendQuery.isLoading || statsQuery.isLoading;
+  const refreshing = trendQuery.isRefetching || statsQuery.isRefetching;
+  const onRefresh = () => {
+    void trendQuery.refetch();
+    void statsQuery.refetch();
   };
 
   const scored = trend.filter((p) => p.avgScore != null);
@@ -92,7 +78,7 @@ export function RAStatsScreen() {
     },
     {
       icon: TrendingUp,
-      label: 'Avg mood (14d)',
+      label: 'Avg intensity (14d)',
       value: avgScore != null ? String(avgScore) : '—',
       color: colors.green[500],
     },
@@ -122,7 +108,9 @@ export function RAStatsScreen() {
             }
           >
             <Text style={[styles.scopeNote, { color: theme.text.muted }]}>
-              These insights cover only the residents linked to your referral code.
+              {isSupervisor
+                ? 'These insights cover residents at your school.'
+                : 'These insights cover only the residents linked to your referral code.'}
             </Text>
 
             <View style={styles.statsGrid}>
@@ -139,7 +127,7 @@ export function RAStatsScreen() {
             </View>
 
             {/* Mood trend */}
-            <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>Mood trend (14 days)</Text>
+            <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>Check-in intensity (14 days)</Text>
             <Card variant="default" padding="lg" style={styles.chartCard}>
               {scored.length === 0 ? (
                 <Text style={[styles.emptyText, { color: theme.text.secondary }]}>

@@ -12,8 +12,10 @@ import { useNavigation } from '@react-navigation/native';
 import { ArrowLeft, Send, Users, Building, Globe } from 'lucide-react-native';
 
 import { GradientBackground, Button, Input, Card } from '../../components';
-import { useAppStore, useAuthStore } from '../../store';
-import { supabase } from '../../services/supabase';
+import { useAppStore } from '../../store';
+import { useCreateAnnouncement } from '../../api/announcements';
+import { hallsForCampus, useCampuses, useMySchool, useResidenceHalls } from '../../api/tenant';
+import { errorMessage } from '../../api/errors';
 import { 
   fontSize, 
   fontWeight, 
@@ -22,82 +24,81 @@ import {
   lightTheme, 
   darkTheme,
   colors,
-  RESIDENCE_HALLS,
 } from '../../constants';
-import { TargetAudience, Campus } from '../../types';
+import type { TargetAudience } from '../../types';
 
 export function AdminAnnouncementsScreen() {
   const navigation = useNavigation();
   const darkMode = useAppStore((state) => state.darkMode);
-  const { user } = useAuthStore();
   const theme = darkMode ? darkTheme : lightTheme;
+
+  const school = useMySchool();
+  const campuses = useCampuses().data ?? [];
+  const halls = useResidenceHalls().data ?? [];
+  const createAnnouncement = useCreateAnnouncement();
+  const loading = createAnnouncement.isPending;
+  const multiCampus = campuses.length > 1;
 
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [targetAudience, setTargetAudience] = useState<TargetAudience>('all');
-  const [targetCampus, setTargetCampus] = useState<Campus | null>(null);
-  const [targetHall, setTargetHall] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [targetCampusId, setTargetCampusId] = useState<string | null>(null);
+  const [targetHallId, setTargetHallId] = useState<string | null>(null);
+
+  const targetCampus = campuses.find((c) => c.id === targetCampusId) ?? null;
+  const targetHall = halls.find((h) => h.id === targetHallId) ?? null;
+  const hallChoices = multiCampus ? hallsForCampus(halls, targetCampusId) : halls;
 
   const audienceOptions: { value: TargetAudience; label: string; icon: typeof Globe }[] = [
-    { value: 'all', label: 'All Students', icon: Globe },
-    { value: 'campus', label: 'Specific Campus', icon: Building },
-    { value: 'residence_hall', label: 'Residence Hall', icon: Users },
+    { value: 'all', label: 'Everyone', icon: Globe },
+    ...(multiCampus ? [{ value: 'campus' as const, label: 'One campus', icon: Building }] : []),
+    { value: 'residence_hall', label: 'One hall', icon: Users },
   ];
 
   const handleSend = async () => {
-    if (!title.trim() || !content.trim() || !user) {
-      Alert.alert('Error', 'Please fill in all required fields');
+    if (!title.trim() || !content.trim()) {
+      Alert.alert('Missing info', 'Add a title and a message.');
       return;
     }
-
     if (targetAudience === 'campus' && !targetCampus) {
-      Alert.alert('Error', 'Please select a campus');
+      Alert.alert('Missing info', 'Choose a campus.');
+      return;
+    }
+    if (targetAudience === 'residence_hall' && !targetHall) {
+      Alert.alert('Missing info', 'Choose a residence hall.');
       return;
     }
 
-    if (targetAudience === 'residence_hall' && (!targetCampus || !targetHall)) {
-      Alert.alert('Error', 'Please select a campus and residence hall');
-      return;
-    }
-
-    setLoading(true);
     try {
-      await supabase.from('announcements').insert({
-        created_by: user.id,
-        title: title.trim(),
-        content: content.trim(),
-        target_audience: targetAudience,
-        target_campus: targetCampus,
-        target_residence_hall: targetHall,
+      await createAnnouncement.mutateAsync({
+        title,
+        content,
+        targetAudience,
+        targetCampusId: targetAudience === 'campus' ? targetCampusId : targetHall?.campus_id ?? null,
+        targetResidenceHallId: targetAudience === 'residence_hall' ? targetHallId : null,
+        targetResidenceHallName: targetAudience === 'residence_hall' ? targetHall?.name ?? null : null,
       });
-
-      Alert.alert('Success', 'Announcement sent successfully!');
+      Alert.alert('Sent', 'Your announcement is live.');
       setTitle('');
       setContent('');
       setTargetAudience('all');
-      setTargetCampus(null);
-      setTargetHall(null);
-    } catch (error) {
-      console.error('Error sending announcement:', error);
-      Alert.alert('Error', 'Failed to send announcement');
-    } finally {
-      setLoading(false);
+      setTargetCampusId(null);
+      setTargetHallId(null);
+    } catch (err) {
+      Alert.alert('Could not send', errorMessage(err));
     }
   };
 
   const getAudienceDescription = () => {
     switch (targetAudience) {
-      case 'all':
-        return 'This announcement will be sent to all students.';
       case 'campus':
         return targetCampus
-          ? `This announcement will be sent to all students on ${targetCampus} campus.`
-          : 'Select a campus to target.';
+          ? `Everyone on the ${targetCampus.name} campus will see this.`
+          : 'Choose a campus.';
       case 'residence_hall':
-        return targetHall
-          ? `This announcement will be sent to residents of ${targetHall}.`
-          : 'Select a campus and residence hall to target.';
+        return targetHall ? `Residents of ${targetHall.name} will see this.` : 'Choose a residence hall.';
+      default:
+        return `Everyone at ${school.data?.name ?? 'your school'} will see this.`;
     }
   };
 
@@ -153,8 +154,8 @@ export function AdminAnnouncementsScreen() {
                   onPress={() => {
                     setTargetAudience(option.value);
                     if (option.value === 'all') {
-                      setTargetCampus(null);
-                      setTargetHall(null);
+                      setTargetCampusId(null);
+                      setTargetHallId(null);
                     }
                   }}
                   style={[
@@ -181,23 +182,23 @@ export function AdminAnnouncementsScreen() {
           </View>
 
           {/* Campus Selection */}
-          {(targetAudience === 'campus' || targetAudience === 'residence_hall') && (
+          {multiCampus && (targetAudience === 'campus' || targetAudience === 'residence_hall') && (
             <Card variant="default" padding="md" style={styles.selectionCard}>
               <Text style={[styles.selectionLabel, { color: theme.text.secondary }]}>
                 Select Campus
               </Text>
               <View style={styles.selectionButtons}>
-                {(['Kennesaw', 'Marietta'] as Campus[]).map((campus) => (
+                {campuses.map((campus) => (
                   <TouchableOpacity
-                    key={campus}
+                    key={campus.id}
                     onPress={() => {
-                      setTargetCampus(campus);
-                      setTargetHall(null);
+                      setTargetCampusId(campus.id);
+                      setTargetHallId(null);
                     }}
                     style={[
                       styles.selectionButton,
                       {
-                        backgroundColor: targetCampus === campus
+                        backgroundColor: targetCampusId === campus.id
                           ? theme.text.accent
                           : theme.background.card,
                       },
@@ -206,10 +207,10 @@ export function AdminAnnouncementsScreen() {
                     <Text
                       style={[
                         styles.selectionButtonText,
-                        { color: targetCampus === campus ? colors.white : theme.text.primary },
+                        { color: targetCampusId === campus.id ? colors.white : theme.text.primary },
                       ]}
                     >
-                      {campus}
+                      {campus.name}
                     </Text>
                   </TouchableOpacity>
                 ))}
@@ -218,20 +219,23 @@ export function AdminAnnouncementsScreen() {
           )}
 
           {/* Residence Hall Selection */}
-          {targetAudience === 'residence_hall' && targetCampus && (
+          {targetAudience === 'residence_hall' && (!multiCampus || targetCampus) && (
             <Card variant="default" padding="md" style={styles.selectionCard}>
               <Text style={[styles.selectionLabel, { color: theme.text.secondary }]}>
                 Select Residence Hall
               </Text>
               <View style={styles.hallButtons}>
-                {RESIDENCE_HALLS[targetCampus].map((hall) => (
+                {hallChoices.length === 0 && (
+                  <Text style={[styles.selectionLabel, { color: theme.text.muted }]}>No halls set up yet.</Text>
+                )}
+                {hallChoices.map((hall) => (
                   <TouchableOpacity
-                    key={hall}
-                    onPress={() => setTargetHall(hall)}
+                    key={hall.id}
+                    onPress={() => setTargetHallId(hall.id)}
                     style={[
                       styles.hallButton,
                       {
-                        backgroundColor: targetHall === hall
+                        backgroundColor: targetHallId === hall.id
                           ? theme.text.accent
                           : theme.background.card,
                       },
@@ -240,10 +244,10 @@ export function AdminAnnouncementsScreen() {
                     <Text
                       style={[
                         styles.hallButtonText,
-                        { color: targetHall === hall ? colors.white : theme.text.primary },
+                        { color: targetHallId === hall.id ? colors.white : theme.text.primary },
                       ]}
                     >
-                      {hall}
+                      {hall.name}
                     </Text>
                   </TouchableOpacity>
                 ))}

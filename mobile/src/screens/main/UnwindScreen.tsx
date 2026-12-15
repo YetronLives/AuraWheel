@@ -24,7 +24,7 @@ import {
   colors,
   gradients,
 } from '../../constants';
-import { RootStackParamList } from '../../navigation/AppNavigator';
+import type { RootStackParamList } from '../../navigation/types';
 
 interface Activity {
   id: string;

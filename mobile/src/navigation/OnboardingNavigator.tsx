@@ -1,38 +1,29 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
-// Import screens
 import SchoolSelectionScreen from '../screens/onboarding/SchoolSelectionScreen';
 import ResidentVerificationScreen from '../screens/onboarding/ResidentVerificationScreen';
-import MoodPreferencesScreen from '../screens/onboarding/MoodPreferencesScreen';
-import GoalsScreen from '../screens/onboarding/GoalsScreen';
-import PrivacyScreen from '../screens/onboarding/PrivacyScreen';
+import NotificationPermissionScreen from '../screens/onboarding/NotificationPermissionScreen';
 import ClassScheduleSetupScreen from '../screens/onboarding/ClassScheduleSetupScreen';
-
-export type OnboardingStackParamList = {
-  SchoolSelection: undefined;
-  ResidentVerification: undefined;
-  MoodPreferences: undefined;
-  Goals: undefined;
-  Privacy: undefined;
-  ClassScheduleSetup: undefined;
-};
+import { useCurrentUser } from '../api/profile';
+import type { OnboardingStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<OnboardingStackParamList>();
 
+// Residence-first: school, then hall and RA, then notifications, then classes.
 export function OnboardingNavigator() {
+  const user = useCurrentUser();
+  // People placed in a school by email domain start at their residence.
+  const initialRouteName = user?.school_id ? 'ResidentVerification' : 'SchoolSelection';
+
   return (
     <Stack.Navigator
-      screenOptions={{
-        headerShown: false,
-        animation: 'slide_from_right',
-      }}
+      initialRouteName={initialRouteName}
+      screenOptions={{ headerShown: false, animation: 'slide_from_right' }}
     >
       <Stack.Screen name="SchoolSelection" component={SchoolSelectionScreen} />
       <Stack.Screen name="ResidentVerification" component={ResidentVerificationScreen} />
-      <Stack.Screen name="MoodPreferences" component={MoodPreferencesScreen} />
-      <Stack.Screen name="Goals" component={GoalsScreen} />
-      <Stack.Screen name="Privacy" component={PrivacyScreen} />
+      <Stack.Screen name="NotificationPermission" component={NotificationPermissionScreen} />
       <Stack.Screen name="ClassScheduleSetup" component={ClassScheduleSetupScreen} />
     </Stack.Navigator>
   );

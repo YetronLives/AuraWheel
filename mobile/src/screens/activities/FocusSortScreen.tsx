@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -8,12 +8,12 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import { ArrowLeft, Plus, X, GripVertical, Check } from 'lucide-react-native';
 
 import { GradientBackground, Button, Input, Card } from '../../components';
-import { useAppStore, useAuthStore } from '../../store';
-import { supabase } from '../../services/supabase';
+import { useAppStore } from '../../store';
+import { useAddTask, useDeleteTask, useTasks, useUpdateTask } from '../../api/wellness';
 import { 
   fontSize, 
   fontWeight, 
@@ -23,166 +23,41 @@ import {
   darkTheme,
   colors,
 } from '../../constants';
-
-interface Task {
-  id: string;
-  text: string;
-  priority: 'high' | 'medium' | 'low';
-  completed: boolean;
-}
+import type { TaskPriority } from '../../types';
 
 export function FocusSortScreen() {
   const navigation = useNavigation();
   const darkMode = useAppStore((state) => state.darkMode);
-  const { user } = useAuthStore();
   const theme = darkMode ? darkTheme : lightTheme;
 
-  const [tasks, setTasks] = useState<Task[]>([]);
+  const tasksQuery = useTasks();
+  const addTaskMutation = useAddTask();
+  const updateTask = useUpdateTask();
+  const deleteTask = useDeleteTask();
+  const tasks = (tasksQuery.data ?? []).map((t) => ({ ...t, priority: (t.priority ?? 'medium') as TaskPriority }));
+  const loading = tasksQuery.isLoading;
+  const saving = addTaskMutation.isPending;
+
   const [newTask, setNewTask] = useState('');
   const [showInput, setShowInput] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
 
-  // Load tasks from Supabase on mount
-  const loadTasks = useCallback(async () => {
-    if (!user?.id) return;
-
-    try {
-      setLoading(true);
-      const { data, error } = await supabase
-        .from('tasks')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: true });
-
-      if (error) {
-        console.error('Error loading tasks:', error);
-        return;
-      }
-
-      if (data) {
-        setTasks(data.map((t: any) => ({
-          id: t.id,
-          text: t.text,
-          priority: t.priority as Task['priority'],
-          completed: t.completed,
-        })));
-      }
-    } catch (err) {
-      console.error('Failed to load tasks:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [user?.id]);
-
-  // Load tasks when screen comes into focus
-  useFocusEffect(
-    useCallback(() => {
-      loadTasks();
-    }, [loadTasks])
-  );
-
-  const addTask = async () => {
-    if (!newTask.trim() || !user?.id) return;
-    
-    setSaving(true);
-    try {
-      const { data, error } = await supabase
-        .from('tasks')
-        .insert({
-          user_id: user.id,
-          text: newTask.trim(),
-          priority: 'medium',
-          completed: false,
-        })
-        .select()
-        .single();
-
-      if (error) {
-        console.error('Error adding task:', error);
-        return;
-      }
-
-      if (data) {
-        const task: Task = {
-          id: data.id,
-          text: data.text,
-          priority: data.priority as Task['priority'],
-          completed: data.completed,
-        };
-        setTasks([...tasks, task]);
-      }
-    } catch (err) {
-      console.error('Failed to add task:', err);
-    } finally {
-      setSaving(false);
-      setNewTask('');
-      setShowInput(false);
-    }
+  const addTask = () => {
+    if (!newTask.trim()) return;
+    addTaskMutation.mutate({ text: newTask, priority: 'medium' });
+    setNewTask('');
+    setShowInput(false);
   };
 
-  const removeTask = async (id: string) => {
-    try {
-      const { error } = await supabase
-        .from('tasks')
-        .delete()
-        .eq('id', id);
+  const removeTask = (id: string) => deleteTask.mutate(id);
 
-      if (error) {
-        console.error('Error removing task:', error);
-        return;
-      }
-
-      setTasks(tasks.filter((t) => t.id !== id));
-    } catch (err) {
-      console.error('Failed to remove task:', err);
-    }
-  };
-
-  const toggleComplete = async (id: string) => {
+  const toggleComplete = (id: string) => {
     const task = tasks.find((t) => t.id === id);
-    if (!task) return;
-
-    try {
-      const { error } = await supabase
-        .from('tasks')
-        .update({ completed: !task.completed, updated_at: new Date().toISOString() })
-        .eq('id', id);
-
-      if (error) {
-        console.error('Error updating task:', error);
-        return;
-      }
-
-      setTasks(tasks.map((t) => 
-        t.id === id ? { ...t, completed: !t.completed } : t
-      ));
-    } catch (err) {
-      console.error('Failed to toggle task:', err);
-    }
+    if (task) updateTask.mutate({ id, completed: !task.completed });
   };
 
-  const setPriority = async (id: string, priority: Task['priority']) => {
-    try {
-      const { error } = await supabase
-        .from('tasks')
-        .update({ priority, updated_at: new Date().toISOString() })
-        .eq('id', id);
+  const setPriority = (id: string, priority: TaskPriority) => updateTask.mutate({ id, priority });
 
-      if (error) {
-        console.error('Error updating priority:', error);
-        return;
-      }
-
-      setTasks(tasks.map((t) =>
-        t.id === id ? { ...t, priority } : t
-      ));
-    } catch (err) {
-      console.error('Failed to set priority:', err);
-    }
-  };
-
-  const getPriorityColor = (priority: Task['priority']) => {
+  const getPriorityColor = (priority: TaskPriority) => {
     switch (priority) {
       case 'high':
         return colors.red[400];
@@ -305,7 +180,7 @@ export function FocusSortScreen() {
                           </Text>
                           
                           <View style={styles.priorityButtons}>
-                            {(['high', 'medium', 'low'] as Task['priority'][]).map((p) => (
+                            {(['high', 'medium', 'low'] as TaskPriority[]).map((p) => (
                               <TouchableOpacity
                                 key={p}
                                 onPress={() => setPriority(task.id, p)}

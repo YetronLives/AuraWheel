@@ -14,8 +14,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 
 import { GradientBackground, Button, Card } from '../../components';
-import { useAppStore, useAuthStore } from '../../store';
-import { supabase } from '../../services/supabase';
+import { useAppStore } from '../../store';
+import { useLogMood } from '../../api/wellness';
+import { errorMessage } from '../../api/errors';
 import { 
   fontSize, 
   fontWeight, 
@@ -33,15 +34,13 @@ const WHEEL_SIZE = width - 80;
 export function EmotionWheelScreen() {
   const navigation = useNavigation();
   const darkMode = useAppStore((state) => state.darkMode);
-  const { addMoodLog } = useAppStore();
-  const { user } = useAuthStore();
+  const logMood = useLogMood();
   const theme = darkMode ? darkTheme : lightTheme;
 
   const [selectedPrimary, setSelectedPrimary] = useState<string | null>(null);
   const [selectedSecondary, setSelectedSecondary] = useState<string | null>(null);
   const [intensity, setIntensity] = useState(5);
   const [saved, setSaved] = useState(false);
-  const [loading, setLoading] = useState(false);
 
   const selectedEmotion = PRIMARY_EMOTIONS.find((e) => e.name === selectedPrimary);
 
@@ -57,33 +56,13 @@ export function EmotionWheelScreen() {
   };
 
   const handleSave = async () => {
-    if (!selectedPrimary || !selectedSecondary || !user) return;
-
-    setLoading(true);
+    if (!selectedPrimary || !selectedSecondary) return;
     try {
-      const moodLog = {
-        user_id: user.id,
-        primary_emotion: selectedPrimary,
-        secondary_emotion: selectedSecondary,
-        intensity,
-        logged_at: new Date().toISOString(),
-      };
-
-      const { data, error } = await supabase
-        .from('mood_logs')
-        .insert(moodLog)
-        .select()
-        .single();
-
-      if (!error && data) {
-        addMoodLog(data);
-        setSaved(true);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      }
-    } catch (error) {
-      console.error('Error saving mood:', error);
-    } finally {
-      setLoading(false);
+      await logMood.mutateAsync({ primaryEmotion: selectedPrimary, secondaryEmotion: selectedSecondary, intensity });
+      setSaved(true);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     }
   };
 
@@ -92,6 +71,7 @@ export function EmotionWheelScreen() {
     setSelectedSecondary(null);
     setIntensity(5);
     setSaved(false);
+    logMood.reset();
   };
 
   if (saved) {
@@ -222,6 +202,9 @@ export function EmotionWheelScreen() {
                       <TouchableOpacity
                         key={level}
                         onPress={() => setIntensity(level)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Intensity ${level} of 10`}
+                        accessibilityState={{ selected: level === intensity }}
                         style={[
                           styles.intensityDot,
                           {
@@ -236,7 +219,11 @@ export function EmotionWheelScreen() {
                 </Card>
               )}
 
-              {/* Action Buttons */}
+              {logMood.isError && (
+                <Text style={{ color: colors.red[500], textAlign: 'center', marginBottom: spacing.md }} accessibilityRole="alert">
+                  {errorMessage(logMood.error)}
+                </Text>
+              )}
               <View style={styles.actionButtons}>
                 <Button
                   title="Go Back"
@@ -248,7 +235,7 @@ export function EmotionWheelScreen() {
                   title="Save"
                   onPress={handleSave}
                   disabled={!selectedSecondary}
-                  loading={loading}
+                  loading={logMood.isPending}
                   style={styles.saveButton}
                 />
               </View>
