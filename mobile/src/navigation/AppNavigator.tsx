@@ -1,12 +1,13 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import type { NavigatorScreenParams } from '@react-navigation/native';
 
 import { useAuthStore } from '../store';
 
 // Navigators
 import AuthNavigator from './AuthNavigator';
 import OnboardingNavigator from './OnboardingNavigator';
-import MainTabNavigator from './MainTabNavigator';
+import MainTabNavigator, { type MainTabParamList } from './MainTabNavigator';
 
 // Additional screens
 import ProfileScreen from '../screens/main/ProfileScreen';
@@ -43,7 +44,7 @@ import RecognitionScreen from '../screens/admin/RecognitionScreen';
 export type RootStackParamList = {
   Auth: undefined;
   Onboarding: undefined;
-  MainTabs: undefined;
+  MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
   Profile: undefined;
   AIAssistant: undefined;
   CampusMap: undefined;

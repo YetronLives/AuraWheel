@@ -8,7 +8,9 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  Linking,
 } from 'react-native';
+import { FunctionsHttpError } from '@supabase/supabase-js';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -16,8 +18,8 @@ import { ArrowLeft, Send, Mic, Sparkles } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { GradientBackground, Button } from '../../components';
-import { useAppStore, useAuthStore } from '../../store';
-import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from '../../services/supabase';
+import { useAppStore } from '../../store';
+import { supabase } from '../../services/supabase';
 import { 
   fontSize, 
   fontWeight, 
@@ -31,12 +33,28 @@ import {
 import { RootStackParamList } from '../../navigation/AppNavigator';
 import { AIMessage } from '../../types';
 
+interface AssistantReply {
+  message: string;
+  crisis?: boolean;
+  remaining?: number;
+  suggestions?: { label: string; action: string }[];
+}
+
+interface AssistantError {
+  error?: string;
+  code?: string;
+}
+
+class AssistantRequestError extends Error {
+  constructor(message = 'The assistant is unavailable right now.', public code?: string) {
+    super(message);
+  }
+}
+
 export function AIAssistantScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const darkMode = useAppStore((state) => state.darkMode);
-  const { moodLogs, currentWellness } = useAppStore();
-  const { user } = useAuthStore();
   const theme = darkMode ? darkTheme : lightTheme;
   const accentGradient = darkMode ? gradients.dark.accent : gradients.light.accent;
 
@@ -50,7 +68,6 @@ export function AIAssistantScreen() {
   ]);
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(false);
-  const [sessionId, setSessionId] = useState<string | null>(null);
 
   const handleSend = async () => {
     if (!inputText.trim() || loading) return;
@@ -62,58 +79,33 @@ export function AIAssistantScreen() {
       timestamp: new Date().toISOString(),
     };
 
+    // The first message is the local greeting, not part of the conversation.
+    const history = messages.slice(1).map((m) => ({
+      role: m.sender === 'user' ? 'user' : 'assistant',
+      content: m.text,
+    }));
+
     setMessages((prev) => [...prev, userMessage]);
     setInputText('');
     setLoading(true);
 
     try {
-      // Get user's session token for authentication
-      const { data: { session } } = await supabase.auth.getSession();
-      
-      // Use session token if available, otherwise use anon key
-      const authToken = session?.access_token || SUPABASE_ANON_KEY;
-      
-      console.log('Calling AI with URL:', `${SUPABASE_URL}/functions/v1/ai-chat`);
-      console.log('Auth token exists:', !!authToken);
-      
-      const response = await fetch(
-        `${SUPABASE_URL}/functions/v1/ai-chat`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${authToken}`,
-            'apikey': SUPABASE_ANON_KEY,
-          },
-          body: JSON.stringify({
-            message: inputText.trim(),
-            sessionId,
-            context: {
-              recentMoodLogs: moodLogs.slice(0, 5),
-              wellnessMetrics: currentWellness,
-              userName: user?.name,
-            },
-          }),
-        }
-      );
+      const { data, error } = await supabase.functions.invoke<AssistantReply>('ai-chat', {
+        body: { message: userMessage.text, history },
+      });
 
-      console.log('Response status:', response.status);
-      
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('AI Function error:', errorText);
-        throw new Error(`AI request failed: ${response.status} - ${errorText}`);
+      if (error) {
+        const reply =
+          error instanceof FunctionsHttpError
+            ? ((await error.context.json().catch(() => null)) as AssistantError | null)
+            : null;
+        throw new AssistantRequestError(reply?.error, reply?.code);
       }
-
-      const data = await response.json();
-
-      if (data.sessionId) {
-        setSessionId(data.sessionId);
-      }
+      if (!data?.message) throw new AssistantRequestError();
 
       const aiMessage: AIMessage = {
         id: (Date.now() + 1).toString(),
-        text: data.message || "I'm sorry, I couldn't process that. Can you try again?",
+        text: data.message,
         sender: 'ai',
         timestamp: new Date().toISOString(),
         buttons: data.suggestions,
@@ -121,18 +113,18 @@ export function AIAssistantScreen() {
 
       setMessages((prev) => [...prev, aiMessage]);
     } catch (error) {
-      console.error('AI error:', error);
-      
-      // Fallback response when AI service is unavailable
+      const limitReached = error instanceof AssistantRequestError && error.code === 'daily_limit';
       const fallbackMessage: AIMessage = {
         id: (Date.now() + 1).toString(),
-        text: "I'm having trouble connecting right now, but I'm here for you. In the meantime, would you like to try one of these calming activities?",
+        text: limitReached
+          ? `${error.message} In the meantime, these might help:`
+          : "I'm having trouble connecting right now. If you need to talk to someone now, call or text 988. Or try one of these:",
         sender: 'ai',
         timestamp: new Date().toISOString(),
         buttons: [
-          { label: '🌬️ Breathing Exercise', action: 'breathing-activity' },
-          { label: '🎨 Soothing Colors', action: 'soothing-colors' },
-          { label: '🏫 Campus Resources', action: 'campus-map' },
+          { label: 'Breathing Exercise', action: 'breathing-activity' },
+          { label: 'Campus Resources', action: 'resources' },
+          { label: 'Call 988', action: 'call-988' },
         ],
       };
       setMessages((prev) => [...prev, fallbackMessage]);
@@ -145,18 +137,34 @@ export function AIAssistantScreen() {
   };
 
   const handleButtonPress = (action: string) => {
-    const screenMap: Record<string, keyof RootStackParamList> = {
-      'breathing-activity': 'BreathingActivity',
-      'soothing-colors': 'SoothingColors',
-      'focus-sort': 'FocusSort',
-      'mindful-taps': 'MindfulTaps',
-      'study-buddies': 'StudyBuddies',
-      'campus-map': 'CampusMap',
-      'resources': 'CampusMap',
-      'unwind': 'MainTabs',
-    };
-    const screen = screenMap[action] || 'MainTabs';
-    navigation.navigate(screen as any);
+    switch (action) {
+      case 'call-988':
+        Linking.openURL('tel:988');
+        return;
+      case 'text-988':
+        Linking.openURL('sms:988');
+        return;
+      case 'breathing-activity':
+        navigation.navigate('BreathingActivity');
+        return;
+      case 'soothing-colors':
+        navigation.navigate('SoothingColors');
+        return;
+      case 'focus-sort':
+        navigation.navigate('FocusSort');
+        return;
+      case 'mindful-taps':
+        navigation.navigate('MindfulTaps');
+        return;
+      case 'groups':
+        navigation.navigate('MainTabs', { screen: 'Community' });
+        return;
+      case 'resources':
+        navigation.navigate('MainTabs', { screen: 'Resources' });
+        return;
+      default:
+        navigation.navigate('MainTabs');
+    }
   };
 
   return (
