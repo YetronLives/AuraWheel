@@ -174,8 +174,9 @@ export function WellbeingSettingsScreen({ navigation }: RootScreenProps<'Wellbei
                 <Text style={[styles.cardTitle, { color: theme.text.primary }]}>Who can see your check-ins</Text>
               </View>
               <Text style={[styles.toggleDescription, { color: theme.text.secondary }]}>
-                Your RA and your school's housing admins can see your check-ins so they can support you. If you log a
-                very low mood, your RA gets a private alert to follow up. Other students never see your check-ins.
+                Your RA and your school's housing admins can see your check-ins so they can support you. If you log
+                strong sadness, fear or anger (7 or higher), your RA gets a private alert to follow up. Other students
+                never see your check-ins.
               </Text>
             </Card>
 

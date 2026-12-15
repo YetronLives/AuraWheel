@@ -116,7 +116,7 @@ export function InsightsScreen() {
                 </Card>
                 <Card variant="default" padding="md" style={styles.statCard}>
                   <Text style={[styles.statValue, { color: theme.text.primary }]}>{average != null ? `${average}` : '—'}</Text>
-                  <Text style={[styles.statLabel, { color: theme.text.secondary }]}>Average mood</Text>
+                  <Text style={[styles.statLabel, { color: theme.text.secondary }]}>Average intensity</Text>
                 </Card>
                 <Card variant="default" padding="md" style={styles.statCard}>
                   <Text style={[styles.statValue, { color: theme.text.primary }]} numberOfLines={1} adjustsFontSizeToFit>
@@ -130,7 +130,7 @@ export function InsightsScreen() {
                 <Text style={[styles.cardTitle, { color: theme.text.primary }]}>
                   Mood {range === 'month' ? 'by week' : range === 'year' ? 'by month' : 'by day'}
                 </Text>
-                <View style={styles.chart} accessible accessibilityLabel={`Average mood ${average ?? 'not available'} out of 100 for ${rangeLabel}`}>
+                <View style={styles.chart} accessible accessibilityLabel={`Average check-in intensity ${average ?? 'not available'} out of 100 for ${rangeLabel}`}>
                   {bars.map((bar) => (
                     <View key={bar.key} style={styles.barColumn}>
                       <View style={styles.barTrack}>

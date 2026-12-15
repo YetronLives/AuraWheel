@@ -58,7 +58,7 @@ export function PrivacyDataScreen({ navigation }: RootScreenProps<'PrivacyData'>
             </View>
             {[
               'Your name, hall and role are visible to people at your school, for example in groups and chat.',
-              'Your RA and your school\'s housing admins can see your mood check-ins so they can support you. A very low check-in sends your RA a private alert.',
+              'Your RA and your school\'s housing admins can see your mood check-ins so they can support you. Logging strong sadness, fear or anger (7 or higher) sends your RA a private alert.',
               'Notes your RA writes about wellbeing concerns are visible only to them and housing admins.',
               'Other students never see your check-ins, schedule or tasks.',
               'Assistant conversations are not saved. Messages are sent to OpenAI to generate replies.',
