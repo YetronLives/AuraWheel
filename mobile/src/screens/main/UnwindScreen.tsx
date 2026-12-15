@@ -14,17 +14,16 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 import { GradientBackground, Card } from '../../components';
 import { useAppStore } from '../../store';
-import { 
-  fontSize, 
-  fontWeight, 
-  spacing, 
+import {
+  fontSize,
+  fontWeight,
+  spacing,
   borderRadius,
-  lightTheme, 
-  darkTheme,
   colors,
   gradients,
 } from '../../constants';
 import type { RootStackParamList } from '../../navigation/types';
+import { useTheme } from '../../hooks/useTheme';
 
 interface Activity {
   id: string;
@@ -39,7 +38,7 @@ interface Activity {
 export function UnwindScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   const activities: Activity[] = [
     {

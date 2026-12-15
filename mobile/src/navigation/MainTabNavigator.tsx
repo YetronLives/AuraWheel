@@ -2,19 +2,18 @@ import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Home, Users, Heart, BookOpen } from 'lucide-react-native';
 
-import { useAppStore } from '../store';
-import { lightTheme, darkTheme, borderRadius } from '../constants';
+import { borderRadius } from '../constants';
 import HomeScreen from '../screens/main/HomeScreen';
 import CommunityScreen from '../screens/main/CommunityScreen';
 import WellnessScreen from '../screens/main/WellnessScreen';
 import ResourcesScreen from '../screens/main/ResourcesScreen';
 import type { MainTabParamList } from './types';
+import { useTheme } from '../hooks/useTheme';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
 export function MainTabNavigator() {
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   return (
     <Tab.Navigator

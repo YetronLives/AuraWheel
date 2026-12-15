@@ -12,25 +12,22 @@ import { useNavigation } from '@react-navigation/native';
 import { ArrowLeft, Send, Users, Building, Globe } from 'lucide-react-native';
 
 import { GradientBackground, Button, Input, Card } from '../../components';
-import { useAppStore } from '../../store';
 import { useCreateAnnouncement } from '../../api/announcements';
 import { hallsForCampus, useCampuses, useMySchool, useResidenceHalls } from '../../api/tenant';
 import { errorMessage } from '../../api/errors';
-import { 
-  fontSize, 
-  fontWeight, 
-  spacing, 
+import {
+  fontSize,
+  fontWeight,
+  spacing,
   borderRadius,
-  lightTheme, 
-  darkTheme,
   colors,
 } from '../../constants';
 import type { TargetAudience } from '../../types';
+import { useTheme } from '../../hooks/useTheme';
 
 export function AdminAnnouncementsScreen() {
   const navigation = useNavigation();
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   const school = useMySchool();
   const campuses = useCampuses().data ?? [];

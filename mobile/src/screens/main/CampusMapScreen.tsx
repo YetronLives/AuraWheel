@@ -20,7 +20,6 @@ import * as Location from 'expo-location';
 import { ArrowLeft, MapPin, Clock, Phone, Navigation, Plus, X } from 'lucide-react-native';
 
 import { GradientBackground, Card } from '../../components';
-import { useAppStore } from '../../store';
 import { useRoles } from '../../api/profile';
 import { useCampusPlaces, useCampusResources, useCreateCampusPlace } from '../../api/campus';
 import { campusRegion, useCampuses, useDefaultCampus, type MapRegion } from '../../api/tenant';
@@ -31,12 +30,11 @@ import {
   fontWeight,
   spacing,
   borderRadius,
-  lightTheme,
-  darkTheme,
   colors,
   PLACE_CATEGORY_META,
   PLACE_CATEGORIES,
 } from '../../constants';
+import { useTheme } from '../../hooks/useTheme';
 
 // Shown only until the school's campus has coordinates.
 const FALLBACK_REGION: MapRegion = { latitude: 39.5, longitude: -98.35, latitudeDelta: 30, longitudeDelta: 30 };
@@ -61,9 +59,8 @@ const emptyForm: PlaceForm = {
 
 export function CampusMapScreen() {
   const navigation = useNavigation();
-  const darkMode = useAppStore((state) => state.darkMode);
   const { isStaffView: canEdit } = useRoles();
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   const mapRef = useRef<MapView>(null);
 
@@ -251,7 +248,7 @@ export function CampusMapScreen() {
                 <Text
                   style={[
                     styles.segmentText,
-                    { color: active ? colors.white : theme.text.secondary },
+                    { color: active ? theme.text.onAccent : theme.text.secondary },
                   ]}
                 >
                   {c.name}
@@ -333,16 +330,16 @@ export function CampusMapScreen() {
 
             {/* Draft pin being placed */}
             {draftCoord && (
-              <Marker coordinate={draftCoord} pinColor={colors.purple[600]} />
+              <Marker coordinate={draftCoord} pinColor={theme.text.accent} />
             )}
           </MapView>
 
           {/* Add-mode banner */}
           {addMode && (
             <View style={[styles.addBanner, { backgroundColor: theme.text.accent }]}>
-              <Text style={styles.addBannerText}>Tap the map to place the new location</Text>
+              <Text style={[styles.addBannerText, { color: theme.text.onAccent }]}>Tap the map to place the new location</Text>
               <TouchableOpacity onPress={() => setAddMode(false)} accessibilityRole="button" accessibilityLabel="Stop adding a place" hitSlop={12}>
-                <X size={18} color={colors.white} />
+                <X size={18} color={theme.text.onAccent} />
               </TouchableOpacity>
             </View>
           )}
@@ -356,7 +353,7 @@ export function CampusMapScreen() {
               accessibilityRole="button"
               accessibilityLabel="Add a place to the map"
             >
-              <Plus size={24} color={colors.white} />
+              <Plus size={24} color={theme.text.onAccent} />
             </TouchableOpacity>
           )}
         </View>
@@ -573,14 +570,17 @@ export function CampusMapScreen() {
                 />
 
                 <TouchableOpacity accessibilityRole="button"
-                  style={[styles.submitBtn, { opacity: form.name.trim() && !submitting ? 1 : 0.6 }]}
+                  style={[
+                    styles.submitBtn,
+                    { backgroundColor: theme.button.primary, opacity: form.name.trim() && !submitting ? 1 : 0.6 },
+                  ]}
                   onPress={submitNewPlace}
                   disabled={!form.name.trim() || submitting}
                 >
                   {submitting ? (
-                    <ActivityIndicator color={colors.white} />
+                    <ActivityIndicator color={theme.button.text} />
                   ) : (
-                    <Text style={styles.submitText}>Add location</Text>
+                    <Text style={[styles.submitText, { color: theme.button.text }]}>Add location</Text>
                   )}
                 </TouchableOpacity>
               </ScrollView>
@@ -825,7 +825,6 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   submitBtn: {
-    backgroundColor: colors.purple[500],
     borderRadius: borderRadius.button,
     paddingVertical: spacing.lg,
     alignItems: 'center',

@@ -4,11 +4,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 
 import { Card, GradientBackground, ScreenHeader, StateView } from '../../components';
-import { useAppStore } from '../../store';
 import { useMoodSummaries, type MoodSummaries, type SummaryRange } from '../../api/wellness';
 import { errorMessage } from '../../api/errors';
-import { borderRadius, colors, darkTheme, fontSize, fontWeight, lightTheme, PRIMARY_EMOTIONS, spacing } from '../../constants';
+import { borderRadius, colors, fontSize, fontWeight, PRIMARY_EMOTIONS, spacing } from '../../constants';
 import type { Json } from '../../types/database';
+import { useTheme } from '../../hooks/useTheme';
 
 interface Bar {
   key: string;
@@ -63,8 +63,7 @@ const barColor = (value: number) => (value >= 70 ? colors.green[400] : value >= 
 
 export function InsightsScreen() {
   const navigation = useNavigation();
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
   const [range, setRange] = useState<SummaryRange>('week');
   const summaries = useMoodSummaries(range);
 
@@ -89,7 +88,7 @@ export function InsightsScreen() {
                 accessibilityRole="tab"
                 accessibilityState={{ selected: range === r }}
               >
-                <Text style={[styles.rangeText, { color: range === r ? colors.white : theme.text.secondary }]}>
+                <Text style={[styles.rangeText, { color: range === r ? theme.text.onAccent : theme.text.secondary }]}>
                   {r.charAt(0).toUpperCase() + r.slice(1)}
                 </Text>
               </TouchableOpacity>

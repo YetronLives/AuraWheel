@@ -1,20 +1,19 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Search, GraduationCap, Check } from 'lucide-react-native';
+import { Search, Check } from 'lucide-react-native';
 
-import { Card, Input, StateView } from '../../components';
-import { useAppStore } from '../../store';
+import { Card, Input, SchoolBadge, StateView } from '../../components';
 import { useCurrentUser, useSetMySchool } from '../../api/profile';
 import { useSchools } from '../../api/tenant';
 import { signOut } from '../../api/auth';
 import { errorMessage } from '../../api/errors';
-import { borderRadius, colors, darkTheme, fontSize, fontWeight, lightTheme, spacing } from '../../constants';
+import { fontSize, fontWeight, spacing } from '../../constants';
 import type { OnboardingScreenProps } from '../../navigation/types';
 import { OnboardingLayout } from './OnboardingLayout';
+import { useTheme } from '../../hooks/useTheme';
 
 export function SchoolSelectionScreen({ navigation }: OnboardingScreenProps<'SchoolSelection'>) {
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
   const user = useCurrentUser();
   const schools = useSchools();
   const setMySchool = useSetMySchool();
@@ -82,18 +81,16 @@ export function SchoolSelectionScreen({ navigation }: OnboardingScreenProps<'Sch
             >
               <Card variant={selected ? 'gradient' : 'default'} padding="md">
                 <View style={styles.row}>
-                  <View style={[styles.icon, { backgroundColor: theme.background.card }]}>
-                    <GraduationCap size={24} color={theme.text.accent} />
+                  <View style={styles.badge}>
+                    <SchoolBadge school={school} size={48} />
                   </View>
                   <View style={styles.info}>
-                    <Text style={[styles.name, { color: selected ? colors.white : theme.text.primary }]}>{school.name}</Text>
+                    <Text style={[styles.name, { color: theme.text.primary }]}>{school.name}</Text>
                     {!!school.short_name && (
-                      <Text style={[styles.short, { color: selected ? 'rgba(255,255,255,0.8)' : theme.text.secondary }]}>
-                        {school.short_name}
-                      </Text>
+                      <Text style={[styles.short, { color: theme.text.secondary }]}>{school.short_name}</Text>
                     )}
                   </View>
-                  {selected && <Check size={20} color={colors.white} />}
+                  {selected && <Check size={20} color={theme.text.accent} />}
                 </View>
               </Card>
             </TouchableOpacity>
@@ -107,14 +104,7 @@ export function SchoolSelectionScreen({ navigation }: OnboardingScreenProps<'Sch
 const styles = StyleSheet.create({
   list: { gap: spacing.md },
   row: { flexDirection: 'row', alignItems: 'center' },
-  icon: {
-    width: 48,
-    height: 48,
-    borderRadius: borderRadius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing.md,
-  },
+  badge: { marginRight: spacing.md },
   info: { flex: 1 },
   name: { fontSize: fontSize.md, fontWeight: fontWeight.medium },
   short: { fontSize: fontSize.sm, marginTop: spacing.xs },

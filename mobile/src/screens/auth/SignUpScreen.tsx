@@ -2,18 +2,17 @@ import React, { useState } from 'react';
 import { Linking, Text, TouchableOpacity } from 'react-native';
 
 import { Button, Input } from '../../components';
-import { useAppStore } from '../../store';
 import { signUp } from '../../api/auth';
 import { errorMessage } from '../../api/errors';
-import { APP_NAME, darkTheme, lightTheme, LEGAL_URLS } from '../../constants';
+import { APP_NAME, LEGAL_URLS } from '../../constants';
 import type { AuthScreenProps } from '../../navigation/types';
 import { AuthLayout, authStyles } from './AuthLayout';
+import { useTheme } from '../../hooks/useTheme';
 
 const MIN_PASSWORD_LENGTH = 8;
 
 export function SignUpScreen({ navigation }: AuthScreenProps<'SignUp'>) {
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');

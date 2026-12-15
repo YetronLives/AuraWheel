@@ -3,8 +3,8 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { ArrowLeft } from 'lucide-react-native';
 
-import { useAppStore } from '../store';
-import { darkTheme, fontSize, fontWeight, lightTheme, spacing } from '../constants';
+import { fontSize, fontWeight, spacing } from '../constants';
+import { useTheme } from '../hooks/useTheme';
 
 interface ScreenHeaderProps {
   title: string;
@@ -15,8 +15,7 @@ interface ScreenHeaderProps {
 // Back arrow, centered title and an optional action for stack screens.
 export function ScreenHeader({ title, right, onBack }: ScreenHeaderProps) {
   const navigation = useNavigation();
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   return (
     <View style={styles.header}>

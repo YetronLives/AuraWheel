@@ -18,20 +18,17 @@ import { ArrowLeft, Send, Sparkles } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { GradientBackground } from '../../components';
-import { useAppStore } from '../../store';
 import { supabase } from '../../api/supabase';
-import { 
-  fontSize, 
-  fontWeight, 
-  spacing, 
+import {
+  fontSize,
+  fontWeight,
+  spacing,
   borderRadius,
-  lightTheme, 
-  darkTheme,
   colors,
-  gradients,
 } from '../../constants';
 import type { RootStackParamList } from '../../navigation/types';
 import { AIMessage } from '../../types';
+import { useTheme } from '../../hooks/useTheme';
 
 interface AssistantReply {
   message: string;
@@ -54,9 +51,8 @@ class AssistantRequestError extends Error {
 export function AIAssistantScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
-  const accentGradient = darkMode ? gradients.dark.accent : gradients.light.accent;
+  const theme = useTheme();
+  const accentGradient = theme.gradient.accent;
 
   const [messages, setMessages] = useState<AIMessage[]>([
     {

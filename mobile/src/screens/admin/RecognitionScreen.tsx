@@ -15,12 +15,12 @@ import { useNavigation } from '@react-navigation/native';
 import { ArrowLeft, Award, Plus, X } from 'lucide-react-native';
 
 import { GradientBackground, Card, Button, Input } from '../../components';
-import { useAppStore } from '../../store';
 import { useCreateRecognition, useRecognitions } from '../../api/staff';
 import { useProfiles } from '../../api/profile';
 import { errorMessage } from '../../api/errors';
-import { fontSize, fontWeight, spacing, lightTheme, darkTheme, colors } from '../../constants';
+import { fontSize, fontWeight, spacing, colors } from '../../constants';
 import type { RecognitionCategory } from '../../types';
+import { useTheme } from '../../hooks/useTheme';
 
 const CATEGORIES: { value: RecognitionCategory; label: string; color: string }[] = [
   { value: 'shoutout', label: 'Shout-out', color: colors.purple[500] },
@@ -35,8 +35,7 @@ const categoryMeta = (c: RecognitionCategory) =>
 
 export function RecognitionScreen() {
   const navigation = useNavigation();
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   const recognitions = useRecognitions();
   const items = useMemo(() => recognitions.data ?? [], [recognitions.data]);

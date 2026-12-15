@@ -4,7 +4,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Bell, Brain, Eye, Target } from 'lucide-react-native';
 
 import { Button, Card, GradientBackground, ScreenHeader, StateView } from '../../components';
-import { useAppStore } from '../../store';
 import { usePreferences, useSavePreferences } from '../../api/profile';
 import { errorMessage } from '../../api/errors';
 import { cancelReminders, requestNotificationPermission, scheduleMoodReminders } from '../../lib/notifications';
@@ -12,22 +11,20 @@ import {
   AVAILABLE_GOALS,
   borderRadius,
   colors,
-  darkTheme,
   fontSize,
   fontWeight,
-  lightTheme,
   REMINDER_TIMES,
   spacing,
 } from '../../constants';
 import type { RootScreenProps } from '../../navigation/types';
+import { useTheme } from '../../hooks/useTheme';
 
 type ReminderMode = 'off' | 'once' | 'twice';
 
 const hhmm = (time: string | null | undefined) => (time ? time.slice(0, 5) : null);
 
 export function WellbeingSettingsScreen({ navigation }: RootScreenProps<'WellbeingSettings'>) {
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
   const preferences = usePreferences();
   const save = useSavePreferences();
 
@@ -89,7 +86,7 @@ export function WellbeingSettingsScreen({ navigation }: RootScreenProps<'Wellbei
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
     >
-      <Text style={[styles.chipText, { color: active ? colors.white : theme.text.primary }]}>{label}</Text>
+      <Text style={[styles.chipText, { color: active ? theme.text.onAccent : theme.text.primary }]}>{label}</Text>
     </TouchableOpacity>
   );
 
@@ -107,7 +104,7 @@ export function WellbeingSettingsScreen({ navigation }: RootScreenProps<'Wellbei
       <Switch
         value={value}
         onValueChange={onChange}
-        trackColor={{ false: theme.border.default, true: colors.purple[400] }}
+        trackColor={{ false: theme.border.default, true: theme.text.accent }}
         accessibilityLabel={title}
       />
     </View>

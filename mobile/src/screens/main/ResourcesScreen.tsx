@@ -5,21 +5,19 @@ import { useNavigation } from '@react-navigation/native';
 import { AlertTriangle, ExternalLink, LifeBuoy, Mail, MapPin, Phone } from 'lucide-react-native';
 
 import { Card, GradientBackground, StateView } from '../../components';
-import { useAppStore } from '../../store';
 import { useCampusPlaces, useCampusResources } from '../../api/campus';
 import { useDefaultCampus } from '../../api/tenant';
 import { errorMessage } from '../../api/errors';
 import {
   borderRadius,
   colors,
-  darkTheme,
   fontSize,
   fontWeight,
-  lightTheme,
   PLACE_CATEGORY_META,
   spacing,
 } from '../../constants';
 import type { CampusResource, ResourceCategory } from '../../types';
+import { useTheme } from '../../hooks/useTheme';
 
 type Tab = 'support' | 'campus';
 
@@ -38,8 +36,7 @@ const CATEGORY_LABELS: Record<ResourceCategory, string> = {
 
 export function ResourcesScreen() {
   const navigation = useNavigation();
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
   const [tab, setTab] = useState<Tab>('support');
 
   const campus = useDefaultCampus();
@@ -127,8 +124,8 @@ export function ResourcesScreen() {
     <>
       <TouchableOpacity onPress={() => navigation.navigate('CampusMap')} accessibilityRole="button">
         <Card variant="gradient" padding="lg" style={styles.mapCard}>
-          <MapPin size={32} color={colors.white} />
-          <Text style={styles.mapTitle}>Open campus map</Text>
+          <MapPin size={32} color={theme.text.accent} />
+          <Text style={[styles.mapTitle, { color: theme.text.primary }]}>Open campus map</Text>
           <Text style={styles.mapSubtitle}>{campus?.name ?? 'Find places around campus'}</Text>
         </Card>
       </TouchableOpacity>
@@ -186,8 +183,8 @@ export function ResourcesScreen() {
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
               >
-                <Icon size={18} color={active ? colors.white : theme.text.secondary} />
-                <Text style={[styles.tabText, { color: active ? colors.white : theme.text.secondary }]}>{label}</Text>
+                <Icon size={18} color={active ? theme.text.onAccent : theme.text.secondary} />
+                <Text style={[styles.tabText, { color: active ? theme.text.onAccent : theme.text.secondary }]}>{label}</Text>
               </TouchableOpacity>
             );
           })}

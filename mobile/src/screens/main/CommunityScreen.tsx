@@ -10,8 +10,9 @@ import { useAppStore } from '../../store';
 import { useCurrentUser, useRoles } from '../../api/profile';
 import { useAnnouncementsFeed } from '../../api/announcements';
 import { errorMessage } from '../../api/errors';
-import { colors, darkTheme, fontSize, fontWeight, gradients, lightTheme, spacing } from '../../constants';
+import { colors, fontSize, fontWeight, gradients, spacing } from '../../constants';
 import type { Announcement } from '../../types';
+import { useTheme } from '../../hooks/useTheme';
 
 const AUDIENCE_LABELS: Record<string, string> = {
   all: 'Everyone',
@@ -23,7 +24,7 @@ const AUDIENCE_LABELS: Record<string, string> = {
 export function CommunityScreen() {
   const navigation = useNavigation();
   const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
   const user = useCurrentUser();
   const { isStaffView } = useRoles();
   const feed = useAnnouncementsFeed();

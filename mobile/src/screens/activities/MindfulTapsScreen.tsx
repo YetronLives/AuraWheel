@@ -13,16 +13,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 
 import { GradientBackground, Card } from '../../components';
-import { useAppStore } from '../../store';
-import { 
-  fontSize, 
-  fontWeight, 
-  spacing, 
-  lightTheme, 
-  darkTheme,
+import {
+  fontSize,
+  fontWeight,
+  spacing,
   colors,
-  gradients,
 } from '../../constants';
+import { useTheme } from '../../hooks/useTheme';
 
 const AFFIRMATIONS = [
   "I am present in this moment",
@@ -37,9 +34,8 @@ const AFFIRMATIONS = [
 
 export function MindfulTapsScreen() {
   const navigation = useNavigation();
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
-  const accentGradient = darkMode ? gradients.dark.accent : gradients.light.accent;
+  const theme = useTheme();
+  const accentGradient = theme.gradient.accent;
 
   const [tapCount, setTapCount] = useState(0);
   const [currentAffirmation, setCurrentAffirmation] = useState(0);

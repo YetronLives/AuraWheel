@@ -13,29 +13,26 @@ import { ArrowLeft, Users, Megaphone, ShieldCheck, Calendar, Activity, Clipboard
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { GradientBackground, Card, StateView } from '../../components';
-import { useAppStore } from '../../store';
 import { useCurrentUser, useRoles } from '../../api/profile';
 import { useStaffDashboardStats } from '../../api/staff';
 import { errorMessage } from '../../api/errors';
-import { 
-  fontSize, 
-  fontWeight, 
-  spacing, 
+import {
+  fontSize,
+  fontWeight,
+  spacing,
   borderRadius,
-  lightTheme, 
-  darkTheme,
   colors,
   gradients,
 } from '../../constants';
 import type { RootStackParamList } from '../../navigation/types';
+import { useTheme } from '../../hooks/useTheme';
 
 export function AdminDashboardScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const darkMode = useAppStore((state) => state.darkMode);
   const user = useCurrentUser();
   const { isAdmin: admin } = useRoles();
-  const theme = darkMode ? darkTheme : lightTheme;
-  const accentGradient = darkMode ? gradients.dark.accent : gradients.light.accent;
+  const theme = useTheme();
+  const accentGradient = theme.gradient.accent;
 
   const stats = useStaffDashboardStats();
   const quickStats = stats.data

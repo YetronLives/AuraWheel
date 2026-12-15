@@ -16,6 +16,7 @@ import type { PlaceCategory } from '../types';
 
 export * from './colors';
 export * from './theme';
+export * from './schoolTheme';
 
 export const APP_NAME = 'Campaura';
 

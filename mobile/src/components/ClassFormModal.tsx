@@ -14,18 +14,16 @@ import { Check, Clock, MapPin, X } from 'lucide-react-native';
 
 import { Button } from './Button';
 import { Input } from './Input';
-import { useAppStore } from '../store';
 import {
   borderRadius,
   colors,
-  darkTheme,
   DAYS_OF_WEEK,
   fontSize,
   fontWeight,
-  lightTheme,
   spacing,
 } from '../constants';
 import type { CampusPlace, ClassSchedule } from '../types';
+import { useTheme } from '../hooks/useTheme';
 
 export const CLASS_COLORS = [
   colors.purple[400],
@@ -105,8 +103,7 @@ interface ClassFormModalProps {
 }
 
 export function ClassFormModal({ visible, initial, editing, places, saving, error, onClose, onSubmit }: ClassFormModalProps) {
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   const [form, setForm] = useState<ClassForm>(initial);
   const [picker, setPicker] = useState<'start' | 'end' | null>(null);
@@ -172,7 +169,7 @@ export function ClassFormModal({ visible, initial, editing, places, saving, erro
                     accessibilityState={{ checked: active }}
                     accessibilityLabel={day}
                   >
-                    <Text style={[styles.dayText, { color: active ? colors.white : theme.text.primary }]}>{day.substring(0, 3)}</Text>
+                    <Text style={[styles.dayText, { color: active ? theme.text.onAccent : theme.text.primary }]}>{day.substring(0, 3)}</Text>
                   </TouchableOpacity>
                 );
               })}

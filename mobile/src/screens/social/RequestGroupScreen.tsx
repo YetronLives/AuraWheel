@@ -5,12 +5,12 @@ import { useNavigation } from '@react-navigation/native';
 import { Check } from 'lucide-react-native';
 
 import { Button, Card, GradientBackground, Input, ScreenHeader } from '../../components';
-import { useAppStore } from '../../store';
 import { useCreateGroup } from '../../api/groups';
 import { useCurrentUser, useRoles } from '../../api/profile';
 import { errorMessage } from '../../api/errors';
-import { borderRadius, colors, darkTheme, fontSize, fontWeight, lightTheme, spacing } from '../../constants';
+import { borderRadius, colors, fontSize, fontWeight, spacing } from '../../constants';
 import type { GroupType } from '../../types';
+import { useTheme } from '../../hooks/useTheme';
 
 const TYPES: { value: GroupType; label: string; hint: string }[] = [
   { value: 'residence', label: 'Residence', hint: 'For people in your hall or on your floor' },
@@ -20,8 +20,7 @@ const TYPES: { value: GroupType; label: string; hint: string }[] = [
 
 export function RequestGroupScreen() {
   const navigation = useNavigation();
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
   const user = useCurrentUser();
   const { isStaffView } = useRoles();
   const createGroup = useCreateGroup();
@@ -104,7 +103,7 @@ export function RequestGroupScreen() {
                       accessibilityState={{ selected: active }}
                       accessibilityHint={t.hint}
                     >
-                      <Text style={[styles.typeText, { color: active ? colors.white : theme.text.secondary }]}>{t.label}</Text>
+                      <Text style={[styles.typeText, { color: active ? theme.text.onAccent : theme.text.secondary }]}>{t.label}</Text>
                     </TouchableOpacity>
                   );
                 })}

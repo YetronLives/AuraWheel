@@ -3,10 +3,10 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Building, CalendarDays, HeartHandshake } from 'lucide-react-native';
 
 import { Button, Card } from '../../components';
-import { useAppStore } from '../../store';
-import { APP_NAME, darkTheme, fontSize, fontWeight, lightTheme, spacing, borderRadius } from '../../constants';
+import { APP_NAME, fontSize, fontWeight, spacing, borderRadius } from '../../constants';
 import type { AuthScreenProps } from '../../navigation/types';
 import { AuthLayout, authStyles } from './AuthLayout';
+import { useTheme } from '../../hooks/useTheme';
 
 const FEATURES = [
   {
@@ -27,8 +27,7 @@ const FEATURES = [
 ];
 
 export function WelcomeScreen({ navigation }: AuthScreenProps<'Welcome'>) {
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   return (
     <AuthLayout title={`Welcome to ${APP_NAME}`} subtitle="Residence life for your campus">

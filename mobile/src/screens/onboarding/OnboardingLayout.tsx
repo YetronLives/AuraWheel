@@ -4,8 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft } from 'lucide-react-native';
 
 import { Button, GradientBackground } from '../../components';
-import { useAppStore } from '../../store';
-import { darkTheme, fontSize, fontWeight, lightTheme, spacing } from '../../constants';
+import { fontSize, fontWeight, spacing } from '../../constants';
+import { useTheme } from '../../hooks/useTheme';
 
 const TOTAL_STEPS = 4;
 
@@ -38,8 +38,7 @@ export function OnboardingLayout({
   error,
   children,
 }: OnboardingLayoutProps) {
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   return (
     <GradientBackground>

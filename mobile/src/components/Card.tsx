@@ -6,8 +6,8 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useAppStore } from '../store';
-import { borderRadius, spacing, shadows, lightTheme, darkTheme, gradients } from '../constants';
+import { borderRadius, spacing, shadows } from '../constants';
+import { useTheme } from '../hooks/useTheme';
 
 interface CardProps {
   children: React.ReactNode;
@@ -28,8 +28,7 @@ export function Card({
   shadow = true,
   accessibilityLabel,
 }: CardProps) {
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   const getPadding = (): number => {
     switch (padding) {
@@ -62,7 +61,7 @@ export function Card({
   };
 
   if (variant === 'gradient') {
-    const cardGradient = darkMode ? gradients.dark.card : gradients.light.card;
+    const cardGradient = theme.gradient.card;
     
     const content = (
       <LinearGradient

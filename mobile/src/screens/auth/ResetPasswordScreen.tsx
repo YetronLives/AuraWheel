@@ -3,16 +3,14 @@ import { Text, TouchableOpacity } from 'react-native';
 import { KeyRound } from 'lucide-react-native';
 
 import { Button, Input } from '../../components';
-import { useAppStore } from '../../store';
 import { signOut, updatePassword } from '../../api/auth';
 import { errorMessage } from '../../api/errors';
-import { darkTheme, lightTheme } from '../../constants';
 import { AuthLayout, authStyles } from './AuthLayout';
+import { useTheme } from '../../hooks/useTheme';
 
 // Shown after opening a password-reset link, outside the normal navigators.
 export function ResetPasswordScreen() {
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');

@@ -13,16 +13,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 
 import { GradientBackground, Button, Card } from '../../components';
-import { useAppStore } from '../../store';
-import { 
-  fontSize, 
-  fontWeight, 
-  spacing, 
-  lightTheme, 
-  darkTheme,
+import {
+  fontSize,
+  fontWeight,
+  spacing,
   colors,
-  gradients,
 } from '../../constants';
+import { useTheme } from '../../hooks/useTheme';
 
 type BreathingPhase = 'inhale' | 'hold' | 'exhale' | 'rest';
 
@@ -35,9 +32,8 @@ const BREATHING_PATTERN = {
 
 export function BreathingActivityScreen() {
   const navigation = useNavigation();
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
-  const accentGradient = darkMode ? gradients.dark.accent : gradients.light.accent;
+  const theme = useTheme();
+  const accentGradient = theme.gradient.accent;
 
   const [isActive, setIsActive] = useState(false);
   const [phase, setPhase] = useState<BreathingPhase>('inhale');

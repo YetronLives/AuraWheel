@@ -3,16 +3,14 @@ import { Text, TouchableOpacity } from 'react-native';
 import { KeyRound } from 'lucide-react-native';
 
 import { Button, Input } from '../../components';
-import { useAppStore } from '../../store';
 import { requestPasswordReset } from '../../api/auth';
 import { errorMessage } from '../../api/errors';
-import { darkTheme, lightTheme } from '../../constants';
 import type { AuthScreenProps } from '../../navigation/types';
 import { AuthLayout, authStyles } from './AuthLayout';
+import { useTheme } from '../../hooks/useTheme';
 
 export function ForgotPasswordScreen({ navigation, route }: AuthScreenProps<'ForgotPassword'>) {
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   const [email, setEmail] = useState(route.params?.email ?? '');
   const [loading, setLoading] = useState(false);

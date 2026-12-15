@@ -2,8 +2,8 @@ import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from './Button';
-import { useAppStore } from '../store';
-import { darkTheme, fontSize, fontWeight, lightTheme, spacing } from '../constants';
+import { fontSize, fontWeight, spacing } from '../constants';
+import { useTheme } from '../hooks/useTheme';
 
 interface StateViewProps {
   loading?: boolean;
@@ -25,8 +25,7 @@ export function StateView({
   secondaryLabel,
   onSecondary,
 }: StateViewProps) {
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   return (
     <View style={styles.container} accessibilityLiveRegion="polite">

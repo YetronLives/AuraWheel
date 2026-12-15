@@ -10,6 +10,7 @@ import { useMySchool } from '../api/tenant';
 import { wellnessKeys, fetchRecentMoods } from '../api/wellness';
 import { GradientBackground, StateView } from '../components';
 import { useNotifications } from '../hooks/useNotifications';
+import { useSyncSchoolPalette } from '../hooks/useTheme';
 import { setMonitoringUser } from '../lib/monitoring';
 import type { RootStackParamList } from './types';
 
@@ -116,7 +117,7 @@ export function AppNavigator() {
   const profile = useProfile();
 
   usePrefetchSession(userId);
-  useMySchool();
+  useSyncSchoolPalette(useMySchool().data);
 
   if (status === 'loading') {
     return (

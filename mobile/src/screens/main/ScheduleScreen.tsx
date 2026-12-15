@@ -16,20 +16,19 @@ import {
   StateView,
   type ClassForm,
 } from '../../components';
-import { useAppStore } from '../../store';
 import { useAddClasses, useClassSchedule, useDeleteClass, useUpdateClass } from '../../api/schedule';
 import { useCampusPlaces } from '../../api/campus';
 import { useDefaultCampus } from '../../api/tenant';
 import { errorMessage } from '../../api/errors';
-import { borderRadius, colors, darkTheme, DAYS_OF_WEEK, fontSize, fontWeight, lightTheme, spacing } from '../../constants';
+import { borderRadius, colors, DAYS_OF_WEEK, fontSize, fontWeight, spacing } from '../../constants';
 import type { ClassSchedule } from '../../types';
 import type { RootScreenProps } from '../../navigation/types';
+import { useTheme } from '../../hooks/useTheme';
 
 const todayName = () => DAYS_OF_WEEK[(new Date().getDay() + 6) % 7];
 
 export function ScheduleScreen({ navigation }: RootScreenProps<'Schedule'>) {
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   const schedule = useClassSchedule();
   const campus = useDefaultCampus();
@@ -111,8 +110,8 @@ export function ScheduleScreen({ navigation }: RootScreenProps<'Schedule'>) {
                 accessibilityState={{ selected: active }}
                 accessibilityLabel={`${day}, ${count} class${count === 1 ? '' : 'es'}`}
               >
-                <Text style={[styles.dayPillText, { color: active ? colors.white : theme.text.secondary }]}>{day.substring(0, 3)}</Text>
-                {count > 0 && <View style={[styles.dayDot, { backgroundColor: active ? colors.white : theme.text.accent }]} />}
+                <Text style={[styles.dayPillText, { color: active ? theme.text.onAccent : theme.text.secondary }]}>{day.substring(0, 3)}</Text>
+                {count > 0 && <View style={[styles.dayDot, { backgroundColor: active ? theme.text.onAccent : theme.text.accent }]} />}
               </TouchableOpacity>
             );
           })}
@@ -166,7 +165,7 @@ export function ScheduleScreen({ navigation }: RootScreenProps<'Schedule'>) {
           accessibilityRole="button"
           accessibilityLabel="Add class"
         >
-          <Plus size={24} color={colors.white} />
+          <Plus size={24} color={theme.text.onAccent} />
         </TouchableOpacity>
 
         <ClassFormModal

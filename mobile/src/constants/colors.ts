@@ -95,12 +95,6 @@ export const lightTheme = {
     card: 'rgba(255, 255, 255, 0.8)',
     cardSolid: colors.white,
   },
-  gradient: {
-    start: colors.pink[100],
-    via1: colors.purple[100],
-    via2: colors.blue[100],
-    end: colors.green[50],
-  },
   cardGradient: {
     start: 'rgba(251, 207, 232, 0.6)', // pink-200/60
     via: 'rgba(233, 213, 255, 0.6)', // purple-200/60
@@ -113,6 +107,8 @@ export const lightTheme = {
     accent: colors.purple[600],
     purple: colors.purple[700],
     white: colors.white,
+    // Text and icons drawn on an accent-colored background.
+    onAccent: colors.white,
   },
   border: {
     light: colors.purple[100],
@@ -127,6 +123,7 @@ export const lightTheme = {
     primary: colors.purple[500],
     secondary: 'rgba(255, 255, 255, 0.8)',
     disabled: colors.gray[300],
+    text: colors.white,
   },
   input: {
     background: colors.white,
@@ -143,12 +140,6 @@ export const darkTheme = {
     card: 'rgba(30, 41, 59, 0.8)', // slate-800/80
     cardSolid: colors.slate[800],
   },
-  gradient: {
-    start: colors.slate[900],
-    via1: colors.indigo[950],
-    via2: colors.slate[900],
-    end: colors.slate[900],
-  },
   cardGradient: {
     start: 'rgba(79, 70, 229, 0.4)', // indigo-600/40
     via: 'rgba(147, 51, 234, 0.4)', // purple-600/40
@@ -161,6 +152,7 @@ export const darkTheme = {
     accent: colors.purple[400],
     purple: colors.purple[300],
     white: colors.white,
+    onAccent: colors.white,
   },
   border: {
     light: colors.indigo[900],
@@ -175,6 +167,7 @@ export const darkTheme = {
     primary: colors.purple[500],
     secondary: 'rgba(51, 65, 85, 0.6)', // slate-700/60
     disabled: colors.gray[600],
+    text: colors.white,
   },
   input: {
     background: 'rgba(51, 65, 85, 0.6)',

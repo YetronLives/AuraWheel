@@ -3,17 +3,15 @@ import { Text, TouchableOpacity } from 'react-native';
 import { MailCheck } from 'lucide-react-native';
 
 import { Button } from '../../components';
-import { useAppStore } from '../../store';
 import { requestPasswordReset, resendConfirmation } from '../../api/auth';
 import { errorMessage } from '../../api/errors';
-import { darkTheme, lightTheme } from '../../constants';
 import type { AuthScreenProps } from '../../navigation/types';
 import { AuthLayout, authStyles } from './AuthLayout';
+import { useTheme } from '../../hooks/useTheme';
 
 export function CheckEmailScreen({ navigation, route }: AuthScreenProps<'CheckEmail'>) {
   const { email, reason } = route.params;
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   const [sending, setSending] = useState(false);
   const [status, setStatus] = useState('');

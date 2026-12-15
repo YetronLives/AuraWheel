@@ -15,12 +15,12 @@ import { useNavigation } from '@react-navigation/native';
 import { ArrowLeft, Wrench, Plus, X } from 'lucide-react-native';
 
 import { GradientBackground, Card, Button, Input } from '../../components';
-import { useAppStore } from '../../store';
 import { useCurrentUser } from '../../api/profile';
 import { useCreateMaintenanceRequest, useMaintenanceRequests, useUpdateMaintenanceStatus } from '../../api/staff';
 import { errorMessage } from '../../api/errors';
-import { fontSize, fontWeight, spacing, lightTheme, darkTheme, colors } from '../../constants';
+import { fontSize, fontWeight, spacing, colors } from '../../constants';
 import type { MaintenanceRequest, MaintenancePriority, MaintenanceStatus } from '../../types';
+import { useTheme } from '../../hooks/useTheme';
 
 const PRIORITIES: { value: MaintenancePriority; label: string; color: string }[] = [
   { value: 'low', label: 'Low', color: colors.green[500] },
@@ -41,9 +41,8 @@ const statusLabel: Record<MaintenanceStatus, string> = {
 
 export function MaintenanceScreen() {
   const navigation = useNavigation();
-  const darkMode = useAppStore((state) => state.darkMode);
   const user = useCurrentUser();
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   const requestsQuery = useMaintenanceRequests();
   const requests = requestsQuery.data ?? [];

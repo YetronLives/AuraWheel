@@ -15,7 +15,6 @@ import { useNavigation } from '@react-navigation/native';
 import { ArrowLeft, Play, Square, MapPin, CheckCircle2, AlertTriangle, Plus, X } from 'lucide-react-native';
 
 import { GradientBackground, Card, Button, Input } from '../../components';
-import { useAppStore } from '../../store';
 import { useCurrentUser } from '../../api/profile';
 import {
   activeShift as findActiveShift,
@@ -26,8 +25,9 @@ import {
   useStartDuty,
 } from '../../api/staff';
 import { errorMessage } from '../../api/errors';
-import { fontSize, fontWeight, spacing, lightTheme, darkTheme, colors } from '../../constants';
+import { fontSize, fontWeight, spacing, colors } from '../../constants';
 import type { RoundsStatus } from '../../types';
+import { useTheme } from '../../hooks/useTheme';
 
 const fmtTime = (iso?: string | null) =>
   iso ? new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '--';
@@ -35,9 +35,8 @@ const fmtDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString
 
 export function DutyLogScreen() {
   const navigation = useNavigation();
-  const darkMode = useAppStore((state) => state.darkMode);
   const user = useCurrentUser();
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   const shiftsQuery = useDutyShifts();
   const shifts = shiftsQuery.data ?? [];

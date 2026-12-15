@@ -3,7 +3,6 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Building, Check, X } from 'lucide-react-native';
 
 import { Button, Card, Input, StateView } from '../../components';
-import { useAppStore } from '../../store';
 import {
   useCurrentUser,
   useRedeemResidentReferral,
@@ -13,15 +12,15 @@ import {
 } from '../../api/profile';
 import { hallsForCampus, useCampuses, useResidenceHalls } from '../../api/tenant';
 import { errorMessage } from '../../api/errors';
-import { borderRadius, colors, darkTheme, fontSize, fontWeight, lightTheme, spacing } from '../../constants';
+import { borderRadius, colors, fontSize, fontWeight, spacing } from '../../constants';
 import type { OnboardingScreenProps } from '../../navigation/types';
 import { OnboardingLayout } from './OnboardingLayout';
+import { useTheme } from '../../hooks/useTheme';
 
 type Mode = 'resident' | 'staff';
 
 export function ResidentVerificationScreen({ navigation }: OnboardingScreenProps<'ResidentVerification'>) {
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
   const user = useCurrentUser();
   const { isStaff, roleLabel } = useRoles();
   const campuses = useCampuses();
@@ -103,7 +102,7 @@ export function ResidentVerificationScreen({ navigation }: OnboardingScreenProps
             accessibilityRole="tab"
             accessibilityState={{ selected: mode === m }}
           >
-            <Text style={[styles.segmentText, { color: mode === m ? colors.white : theme.text.primary }]}>
+            <Text style={[styles.segmentText, { color: mode === m ? theme.text.onAccent : theme.text.primary }]}>
               {m === 'resident' ? "I'm a resident" : "I'm on staff"}
             </Text>
           </TouchableOpacity>
@@ -172,7 +171,7 @@ export function ResidentVerificationScreen({ navigation }: OnboardingScreenProps
                 accessibilityRole="radio"
                 accessibilityState={{ selected: campusId === c.id }}
               >
-                <Text style={[styles.campusButtonText, { color: campusId === c.id ? colors.white : theme.text.primary }]}>
+                <Text style={[styles.campusButtonText, { color: campusId === c.id ? theme.text.onAccent : theme.text.primary }]}>
                   {c.name}
                 </Text>
               </TouchableOpacity>
@@ -197,9 +196,9 @@ export function ResidentVerificationScreen({ navigation }: OnboardingScreenProps
                 >
                   <Card variant={selected ? 'gradient' : 'default'} padding="md">
                     <View style={styles.hallContent}>
-                      <Building size={20} color={selected ? colors.white : theme.text.accent} />
-                      <Text style={[styles.hallName, { color: selected ? colors.white : theme.text.primary }]}>{hall.name}</Text>
-                      {selected && <Check size={20} color={colors.white} />}
+                      <Building size={20} color={theme.text.accent} />
+                      <Text style={[styles.hallName, { color: theme.text.primary }]}>{hall.name}</Text>
+                      {selected && <Check size={20} color={theme.text.accent} />}
                     </View>
                   </Card>
                 </TouchableOpacity>

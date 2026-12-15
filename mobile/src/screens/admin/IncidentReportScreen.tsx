@@ -14,11 +14,11 @@ import { useNavigation } from '@react-navigation/native';
 import { ArrowLeft, AlertTriangle, ChevronDown, Check, X } from 'lucide-react-native';
 
 import { GradientBackground, Card, Button, Input } from '../../components';
-import { useAppStore } from '../../store';
 import { type ResidentSummary, useCreateResidentFlag, useMyResidents } from '../../api/staff';
 import { errorMessage } from '../../api/errors';
-import { fontSize, fontWeight, spacing, lightTheme, darkTheme, colors } from '../../constants';
+import { fontSize, fontWeight, spacing, colors } from '../../constants';
 import type { FlagSeverity } from '../../types';
+import { useTheme } from '../../hooks/useTheme';
 
 const SEVERITIES: { value: FlagSeverity; label: string; color: string }[] = [
   { value: 'low', label: 'Low', color: colors.yellow[500] },
@@ -28,8 +28,7 @@ const SEVERITIES: { value: FlagSeverity; label: string; color: string }[] = [
 
 export function IncidentReportScreen() {
   const navigation = useNavigation();
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   const residentsQuery = useMyResidents();
   const residents = residentsQuery.data ?? [];

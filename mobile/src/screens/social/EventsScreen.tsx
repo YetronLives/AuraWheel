@@ -20,7 +20,6 @@ import * as ImagePicker from 'expo-image-picker';
 import { ArrowLeft, Calendar, MapPin, Clock, Plus, X, ImagePlus } from 'lucide-react-native';
 
 import { GradientBackground, Card, Button, Input } from '../../components';
-import { useAppStore } from '../../store';
 import { useCreateEvent, useMyRsvps, useToggleRsvp, useUpcomingEvents } from '../../api/events';
 import { useCurrentUser, useRoles } from '../../api/profile';
 import { errorMessage } from '../../api/errors';
@@ -28,18 +27,15 @@ import {
   fontSize,
   fontWeight,
   spacing,
-  lightTheme,
-  darkTheme,
-  colors,
 } from '../../constants';
 import type { RsvpStatus } from '../../types';
+import { useTheme } from '../../hooks/useTheme';
 
 export function EventsScreen() {
   const navigation = useNavigation();
-  const darkMode = useAppStore((state) => state.darkMode);
   const user = useCurrentUser();
   const { isStaffView: canCreate } = useRoles();
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   const eventsQuery = useUpcomingEvents();
   const events = eventsQuery.data ?? [];
@@ -243,7 +239,7 @@ export function EventsScreen() {
                           <Text
                             style={[
                               styles.rsvpText,
-                              { color: active ? colors.white : theme.text.secondary },
+                              { color: active ? theme.text.onAccent : theme.text.secondary },
                             ]}
                           >
                             {s === 'going' ? 'Going' : s === 'maybe' ? 'Maybe' : "Can't go"}
@@ -372,7 +368,7 @@ export function EventsScreen() {
                             accessibilityRole="radio"
                             accessibilityState={{ selected: active }}
                           >
-                            <Text style={[styles.rsvpText, { color: active ? colors.white : theme.text.secondary }]} numberOfLines={1}>
+                            <Text style={[styles.rsvpText, { color: active ? theme.text.onAccent : theme.text.secondary }]} numberOfLines={1}>
                               {option.label}
                             </Text>
                           </TouchableOpacity>

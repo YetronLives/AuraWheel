@@ -15,7 +15,6 @@ import { useNavigation } from '@react-navigation/native';
 import { ArrowLeft, AlertTriangle, Check, X, MessageSquarePlus, User as UserIcon } from 'lucide-react-native';
 
 import { GradientBackground, Card, Button, Input } from '../../components';
-import { useAppStore } from '../../store';
 import {
   type ResidentSummary,
   useAddRANote,
@@ -29,11 +28,10 @@ import {
   fontSize,
   fontWeight,
   spacing,
-  lightTheme,
-  darkTheme,
   colors,
 } from '../../constants';
 import type { FlagSeverity } from '../../types';
+import { useTheme } from '../../hooks/useTheme';
 
 type Tab = 'flags' | 'residents';
 
@@ -42,8 +40,7 @@ const severityColor = (severity: FlagSeverity) =>
 
 export function RAMonitorScreen() {
   const navigation = useNavigation();
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   const [tab, setTab] = useState<Tab>('flags');
   const flagsQuery = useResidentFlags('open');
@@ -111,7 +108,7 @@ export function RAMonitorScreen() {
                 onPress={() => setTab(t)}
                 style={[styles.tab, { backgroundColor: active ? theme.text.accent : 'transparent' }]}
               >
-                <Text style={[styles.tabText, { color: active ? colors.white : theme.text.secondary }]}>
+                <Text style={[styles.tabText, { color: active ? theme.text.onAccent : theme.text.secondary }]}>
                   {t === 'flags' ? `Alerts (${flags.length})` : `Residents (${residents.length})`}
                 </Text>
               </TouchableOpacity>

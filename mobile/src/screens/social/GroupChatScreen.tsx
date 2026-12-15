@@ -15,14 +15,15 @@ import { Send, Users } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { GradientBackground, ScreenHeader, StateView } from '../../components';
-import { useAppStore, useUserId } from '../../store';
+import { useUserId } from '../../store';
 import { useGroupMessages, useLiveGroupMessages, useSendMessage } from '../../api/chat';
 import { useGroups } from '../../api/groups';
 import { useProfiles } from '../../api/profile';
 import { errorMessage } from '../../api/errors';
-import { borderRadius, colors, darkTheme, fontSize, fontWeight, gradients, lightTheme, spacing } from '../../constants';
+import { borderRadius, colors, fontSize, fontWeight, spacing } from '../../constants';
 import type { GroupChatMessage } from '../../types';
 import type { RootScreenProps } from '../../navigation/types';
+import { useTheme } from '../../hooks/useTheme';
 
 const formatTime = (iso: string | null) =>
   iso ? new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
@@ -40,9 +41,8 @@ const dayLabel = (iso: string | null) => {
 
 export function GroupChatScreen({ route }: RootScreenProps<'GroupChat'>) {
   const { groupId, groupName } = route.params;
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
-  const accentGradient = darkMode ? gradients.dark.accent : gradients.light.accent;
+  const theme = useTheme();
+  const accentGradient = theme.gradient.accent;
   const userId = useUserId();
 
   const messagesQuery = useGroupMessages(groupId);
@@ -99,8 +99,8 @@ export function GroupChatScreen({ route }: RootScreenProps<'GroupChat'>) {
               { backgroundColor: isOwn ? theme.text.accent : theme.background.card, opacity: pending ? 0.6 : 1 },
             ]}
           >
-            <Text style={[styles.messageText, { color: isOwn ? colors.white : theme.text.primary }]}>{item.message}</Text>
-            <Text style={[styles.messageTime, { color: isOwn ? 'rgba(255,255,255,0.7)' : theme.text.muted }]}>
+            <Text style={[styles.messageText, { color: isOwn ? theme.text.onAccent : theme.text.primary }]}>{item.message}</Text>
+            <Text style={[styles.messageTime, { color: isOwn ? theme.text.onAccent : theme.text.muted, opacity: isOwn ? 0.7 : 1 }]}>
               {pending ? 'Sending…' : formatTime(item.created_at)}
             </Text>
           </View>

@@ -17,16 +17,15 @@ import { GradientBackground, Button, Card } from '../../components';
 import { useAppStore } from '../../store';
 import { useLogMood } from '../../api/wellness';
 import { errorMessage } from '../../api/errors';
-import { 
-  fontSize, 
-  fontWeight, 
-  spacing, 
+import {
+  fontSize,
+  fontWeight,
+  spacing,
   borderRadius,
-  lightTheme, 
-  darkTheme,
   colors,
   PRIMARY_EMOTIONS,
 } from '../../constants';
+import { useTheme } from '../../hooks/useTheme';
 
 const { width } = Dimensions.get('window');
 const WHEEL_SIZE = width - 80;
@@ -35,7 +34,7 @@ export function EmotionWheelScreen() {
   const navigation = useNavigation();
   const darkMode = useAppStore((state) => state.darkMode);
   const logMood = useLogMood();
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   const [selectedPrimary, setSelectedPrimary] = useState<string | null>(null);
   const [selectedSecondary, setSelectedSecondary] = useState<string | null>(null);

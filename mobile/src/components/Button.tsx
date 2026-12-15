@@ -10,8 +10,8 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
-import { useAppStore } from '../store';
-import { borderRadius, colors, fontSize, fontWeight, spacing, shadows, lightTheme, darkTheme, gradients } from '../constants';
+import { borderRadius, colors, fontSize, fontWeight, spacing, shadows } from '../constants';
+import { useTheme } from '../hooks/useTheme';
 
 type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
 type ButtonSize = 'sm' | 'md' | 'lg';
@@ -45,8 +45,7 @@ export function Button({
   icon,
   iconPosition = 'left',
 }: ButtonProps) {
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   const handlePress = () => {
     if (haptic) {
@@ -86,13 +85,14 @@ export function Button({
     }
   };
 
-  const onColor = variant === 'primary' || variant === 'danger';
+  const contentColor =
+    variant === 'primary' ? theme.button.text : variant === 'danger' ? colors.white : theme.text.accent;
 
   const renderContent = () => (
     <>
       {loading ? (
         <ActivityIndicator
-          color={onColor ? '#fff' : theme.text.accent}
+          color={contentColor}
           size="small"
         />
       ) : (
@@ -103,7 +103,7 @@ export function Button({
               styles.text,
               {
                 fontSize: getTextSize(),
-                color: onColor ? '#fff' : theme.text.accent,
+                color: contentColor,
                 marginLeft: icon && iconPosition === 'left' ? spacing.sm : 0,
                 marginRight: icon && iconPosition === 'right' ? spacing.sm : 0,
               },
@@ -119,7 +119,7 @@ export function Button({
   );
 
   if (variant === 'primary') {
-    const buttonGradient = darkMode ? gradients.dark.button : gradients.light.button;
+    const buttonGradient = theme.gradient.button;
     const gradientColors = disabled 
       ? [theme.button.disabled, theme.button.disabled] as const
       : buttonGradient;

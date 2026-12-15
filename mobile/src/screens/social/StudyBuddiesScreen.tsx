@@ -5,12 +5,12 @@ import { useNavigation } from '@react-navigation/native';
 import { BookOpen, Building2, Clock, MapPin, Plus, Sparkles, Users } from 'lucide-react-native';
 
 import { Button, Card, GradientBackground, ScreenHeader, StateView } from '../../components';
-import { useAppStore } from '../../store';
 import { groupStatus, type GroupListItem, useGroups, useJoinGroup, useLeaveGroup } from '../../api/groups';
 import { useRoles } from '../../api/profile';
 import { errorMessage } from '../../api/errors';
-import { borderRadius, colors, darkTheme, fontSize, fontWeight, lightTheme, spacing } from '../../constants';
+import { borderRadius, colors, fontSize, fontWeight, spacing } from '../../constants';
 import type { GroupType } from '../../types';
+import { useTheme } from '../../hooks/useTheme';
 
 type Filter = 'all' | GroupType;
 
@@ -25,8 +25,7 @@ const TYPE_ICON = { residence: Building2, study: BookOpen, interest: Sparkles } 
 
 export function StudyBuddiesScreen() {
   const navigation = useNavigation();
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
   const { isStaffView } = useRoles();
 
   const groups = useGroups();
@@ -74,7 +73,7 @@ export function StudyBuddiesScreen() {
           </View>
           {group.is_official && (
             <View style={[styles.badge, { backgroundColor: theme.text.accent }]}>
-              <Text style={styles.badgeText}>Official</Text>
+              <Text style={[styles.badgeText, { color: theme.text.onAccent }]}>Official</Text>
             </View>
           )}
           {status !== 'approved' && (
@@ -164,7 +163,7 @@ export function StudyBuddiesScreen() {
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
               >
-                <Text style={[styles.filterText, { color: active ? colors.white : theme.text.secondary }]}>{f.label}</Text>
+                <Text style={[styles.filterText, { color: active ? theme.text.onAccent : theme.text.secondary }]}>{f.label}</Text>
               </TouchableOpacity>
             );
           })}

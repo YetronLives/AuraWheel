@@ -13,24 +13,21 @@ import { useNavigation } from '@react-navigation/native';
 import { ArrowLeft, Users, AlertTriangle, Activity, TrendingUp } from 'lucide-react-native';
 
 import { GradientBackground, Card } from '../../components';
-import { useAppStore } from '../../store';
 import { useCurrentUser, useRoles } from '../../api/profile';
 import { useResidentMoodTrend, useStaffDashboardStats } from '../../api/staff';
 import {
   fontSize,
   fontWeight,
   spacing,
-  lightTheme,
-  darkTheme,
   colors,
 } from '../../constants';
+import { useTheme } from '../../hooks/useTheme';
 
 export function RAStatsScreen() {
   const navigation = useNavigation();
-  const darkMode = useAppStore((state) => state.darkMode);
   const user = useCurrentUser();
   const { isSupervisor } = useRoles();
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   const trendQuery = useResidentMoodTrend(14);
   const statsQuery = useStaffDashboardStats();
@@ -142,7 +139,7 @@ export function RAStatsScreen() {
                           styles.bar,
                           {
                             height: p.avgScore != null ? Math.max(4, (p.avgScore / maxScore) * 120) : 2,
-                            backgroundColor: p.avgScore != null ? colors.purple[400] : theme.border.default,
+                            backgroundColor: p.avgScore != null ? theme.text.accent : theme.border.default,
                           },
                         ]}
                       />
@@ -169,7 +166,7 @@ export function RAStatsScreen() {
                         <View
                           style={[
                             styles.emotionBarFill,
-                            { width: `${(e.count / top) * 100}%` },
+                            { width: `${(e.count / top) * 100}%`, backgroundColor: theme.text.accent },
                           ]}
                         />
                       </View>
@@ -234,7 +231,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(168,85,247,0.15)',
     overflow: 'hidden',
   },
-  emotionBarFill: { height: 10, borderRadius: 5, backgroundColor: colors.purple[400] },
+  emotionBarFill: { height: 10, borderRadius: 5 },
   emotionCount: { width: 28, textAlign: 'right', fontSize: fontSize.sm },
   codeCard: { marginTop: spacing.xl, alignItems: 'center' },
   codeLabel: { fontSize: fontSize.sm, marginBottom: spacing.xs },

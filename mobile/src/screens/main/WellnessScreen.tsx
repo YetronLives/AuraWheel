@@ -9,14 +9,15 @@ import { Card, GradientBackground } from '../../components';
 import { useAppStore } from '../../store';
 import { useCurrentUser } from '../../api/profile';
 import { todaysMood, useRecentMoods } from '../../api/wellness';
-import { borderRadius, colors, darkTheme, fontSize, fontWeight, gradients, lightTheme, spacing } from '../../constants';
+import { borderRadius, colors, fontSize, fontWeight, gradients, spacing } from '../../constants';
+import { useTheme } from '../../hooks/useTheme';
 
 type ToolScreen = 'Insights' | 'Unwind' | 'AIAssistant';
 
 export function WellnessScreen() {
   const navigation = useNavigation();
   const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
   const user = useCurrentUser();
   const moods = useRecentMoods();
   const today = todaysMood(moods.data);
@@ -68,7 +69,7 @@ export function WellnessScreen() {
           </Text>
 
           <LinearGradient
-            colors={darkMode ? gradients.dark.card : gradients.light.card}
+            colors={theme.gradient.card}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.ctaCard}

@@ -3,19 +3,18 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Calendar, Clock, Plus, X } from 'lucide-react-native';
 
 import { Card, ClassFormModal, emptyClassForm, formatClassTime, formToClass, type ClassForm } from '../../components';
-import { useAppStore } from '../../store';
 import { useAddClasses } from '../../api/schedule';
 import { useCompleteOnboarding } from '../../api/profile';
 import { errorMessage } from '../../api/errors';
-import { borderRadius, darkTheme, fontSize, fontWeight, lightTheme, spacing } from '../../constants';
+import { borderRadius, fontSize, fontWeight, spacing } from '../../constants';
 import type { OnboardingScreenProps } from '../../navigation/types';
 import { OnboardingLayout } from './OnboardingLayout';
+import { useTheme } from '../../hooks/useTheme';
 
 type DraftClass = ClassForm & { key: number };
 
 export function ClassScheduleSetupScreen({ navigation }: OnboardingScreenProps<'ClassScheduleSetup'>) {
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
   const addClasses = useAddClasses();
   const onboarding = useCompleteOnboarding();
 

@@ -4,15 +4,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChevronRight, Download, Eye, FileText, Heart, Mail, Shield, Trash2, type LucideIcon } from 'lucide-react-native';
 
 import { Card, GradientBackground, ScreenHeader } from '../../components';
-import { useAppStore, useUserId } from '../../store';
+import { useUserId } from '../../store';
 import { exportMyData } from '../../api/account';
 import { errorMessage } from '../../api/errors';
-import { colors, darkTheme, fontSize, fontWeight, lightTheme, LEGAL_URLS, spacing, SUPPORT_EMAIL } from '../../constants';
+import { colors, fontSize, fontWeight, LEGAL_URLS, spacing, SUPPORT_EMAIL } from '../../constants';
 import type { RootScreenProps } from '../../navigation/types';
+import { useTheme } from '../../hooks/useTheme';
 
 export function PrivacyDataScreen({ navigation }: RootScreenProps<'PrivacyData'>) {
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
   const userId = useUserId();
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');

@@ -5,11 +5,11 @@ import { useNavigation } from '@react-navigation/native';
 import { Check, Plus, Trash2, Users, X } from 'lucide-react-native';
 
 import { Card, GradientBackground, ScreenHeader, StateView } from '../../components';
-import { useAppStore } from '../../store';
 import { groupStatus, type GroupListItem, useDeleteGroup, useGroups, useReviewGroup } from '../../api/groups';
 import { useProfiles } from '../../api/profile';
 import { errorMessage } from '../../api/errors';
-import { borderRadius, colors, darkTheme, fontSize, fontWeight, lightTheme, spacing } from '../../constants';
+import { borderRadius, colors, fontSize, fontWeight, spacing } from '../../constants';
+import { useTheme } from '../../hooks/useTheme';
 
 const TYPE_LABEL = { residence: 'Residence', study: 'Study', interest: 'Interest' } as const;
 
@@ -23,8 +23,7 @@ const timeAgo = (iso: string | null) => {
 
 export function AdminGroupsScreen() {
   const navigation = useNavigation();
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   const groups = useGroups();
   const review = useReviewGroup();

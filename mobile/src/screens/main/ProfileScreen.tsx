@@ -19,6 +19,7 @@ import {
   Bell,
   Building,
   Calendar,
+  Check,
   ChevronRight,
   Copy,
   Eye,
@@ -37,7 +38,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 
-import { Button, Card, GradientBackground, Input, ScreenHeader } from '../../components';
+import { Button, Card, GradientBackground, Input, SchoolBadge, ScreenHeader } from '../../components';
 import { useAppStore } from '../../store';
 import {
   useCurrentUser,
@@ -48,12 +49,24 @@ import {
   useSavePreferences,
   useUpdateProfile,
 } from '../../api/profile';
-import { hallsForCampus, useCampuses, useResidenceHalls } from '../../api/tenant';
+import { hallsForCampus, useCampuses, useMySchool, useResidenceHalls } from '../../api/tenant';
 import { signOut } from '../../api/auth';
 import { errorMessage } from '../../api/errors';
 import { requestNotificationPermission } from '../../lib/notifications';
-import { APP_NAME, borderRadius, colors, darkTheme, fontSize, fontWeight, gradients, lightTheme, spacing } from '../../constants';
+import {
+  APP_NAME,
+  borderRadius,
+  colors,
+  fontSize,
+  fontWeight,
+  getAppTheme,
+  schoolPalette,
+  spacing,
+  type SchoolPalette,
+} from '../../constants';
 import type { RootScreenProps } from '../../navigation/types';
+import type { School } from '../../types';
+import { useTheme } from '../../hooks/useTheme';
 
 type CodeModalMode = 'connect-ra' | 'staff-code';
 type NotifyKey = 'notify_announcements' | 'notify_events';
@@ -63,9 +76,11 @@ export function ProfileScreen({ navigation }: RootScreenProps<'Profile'>) {
   const toggleDarkMode = useAppStore((state) => state.toggleDarkMode);
   const viewAsStudent = useAppStore((state) => state.viewAsStudent);
   const toggleViewAsStudent = useAppStore((state) => state.toggleViewAsStudent);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   const user = useCurrentUser();
+  const school = useMySchool();
+  const palette = schoolPalette(school.data);
   const { isStaff, isStaffView, roleLabel } = useRoles();
   const preferences = usePreferences();
   const savePreferences = useSavePreferences();
@@ -146,8 +161,8 @@ export function ProfileScreen({ navigation }: RootScreenProps<'Profile'>) {
       <Switch
         value={value}
         onValueChange={onChange}
-        trackColor={{ false: theme.border.default, true: colors.purple[400] }}
-        thumbColor={value ? colors.purple[500] : colors.gray[300]}
+        trackColor={{ false: theme.border.default, true: theme.nav.active }}
+        thumbColor={value ? theme.button.primary : colors.gray[300]}
         accessibilityLabel={title}
       />
     </View>
@@ -165,7 +180,7 @@ export function ProfileScreen({ navigation }: RootScreenProps<'Profile'>) {
         <ScreenHeader title="Profile" />
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           <View style={styles.userSection}>
-            <LinearGradient colors={darkMode ? gradients.dark.accent : gradients.light.accent} style={styles.avatar}>
+            <LinearGradient colors={theme.gradient.accent} style={styles.avatar}>
               <User size={40} color={colors.white} />
             </LinearGradient>
             <Text style={[styles.userName, { color: theme.text.primary }]}>{user?.name || 'Your profile'}</Text>
@@ -177,10 +192,10 @@ export function ProfileScreen({ navigation }: RootScreenProps<'Profile'>) {
                   <Text style={[styles.badgeText, { color: theme.text.secondary }]}>{roleLabel}</Text>
                 </View>
               )}
-              {!!user?.school && (
+              {!!(school.data?.name ?? user?.school) && (
                 <View style={[styles.badge, { backgroundColor: theme.background.card }]}>
-                  <GraduationCap size={14} color={theme.text.accent} />
-                  <Text style={[styles.badgeText, { color: theme.text.secondary }]}>{user.school}</Text>
+                  {school.data ? <SchoolBadge school={school.data} size={18} /> : <GraduationCap size={14} color={theme.text.accent} />}
+                  <Text style={[styles.badgeText, { color: theme.text.secondary }]}>{school.data?.name ?? user?.school}</Text>
                 </View>
               )}
             </View>
@@ -227,18 +242,24 @@ export function ProfileScreen({ navigation }: RootScreenProps<'Profile'>) {
             )}
           </Card>
 
-          <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>Settings</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>Appearance</Text>
           <Card variant="default" padding="md" style={styles.settingCard}>
+            {!!school.data && !!palette && <ThemePicker school={school.data} palette={palette} />}
             {switchRow(Moon, 'Dark mode', darkMode ? 'On' : 'Off', darkMode, toggleDarkMode)}
-            {isStaff &&
-              switchRow(
+          </Card>
+
+          <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>Settings</Text>
+          {isStaff && (
+            <Card variant="default" padding="md" style={styles.settingCard}>
+              {switchRow(
                 Eye,
                 'View as student',
                 viewAsStudent ? 'Previewing as a resident. Turn off to see staff tools.' : 'See the app the way your residents do',
                 viewAsStudent,
                 toggleViewAsStudent
               )}
-          </Card>
+            </Card>
+          )}
           {navRow(Heart, 'Wellbeing', 'Check-in reminders, goals and suggestions', () => navigation.navigate('WellbeingSettings'))}
           {navRow(Shield, 'Privacy & data', 'Who sees what, download or delete your data', () => navigation.navigate('PrivacyData'))}
           {!isStaff && navRow(KeyRound, 'Staff invite code', 'RA, CA or coordinator? Redeem your code', () => openCodeModal('staff-code'))}
@@ -301,9 +322,62 @@ export function ProfileScreen({ navigation }: RootScreenProps<'Profile'>) {
   );
 }
 
-function ResidenceModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+function ThemePicker({ school, palette }: { school: School; palette: SchoolPalette }) {
+  const theme = useTheme();
   const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const schoolTheme = useAppStore((state) => state.schoolTheme);
+  const setSchoolTheme = useAppStore((state) => state.setSchoolTheme);
+  const schoolLabel = school.short_name ?? school.name;
+
+  const options = [
+    { key: 'campaura', label: APP_NAME, a11y: `${APP_NAME} colors`, preview: getAppTheme(darkMode, null), selected: !schoolTheme, value: false },
+    { key: 'school', label: schoolLabel, a11y: `${school.name} colors`, preview: getAppTheme(darkMode, palette), selected: schoolTheme, value: true },
+  ];
+
+  return (
+    <View style={styles.themeSection}>
+      <Text style={[styles.settingTitle, { color: theme.text.primary }]}>App colors</Text>
+      <Text style={[styles.settingDescription, { color: theme.text.secondary }]}>
+        Keep {APP_NAME}&apos;s look or switch to {schoolLabel} colors
+      </Text>
+      <View style={styles.themeOptions} accessibilityRole="radiogroup">
+        {options.map((option) => (
+          <TouchableOpacity
+            key={option.key}
+            onPress={() => setSchoolTheme(option.value)}
+            style={[styles.themeOption, { borderColor: option.selected ? theme.text.accent : theme.border.default }]}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: option.selected }}
+            accessibilityLabel={option.a11y}
+          >
+            <LinearGradient colors={option.preview.gradient.background} style={styles.themeSwatch}>
+              <View style={[styles.themeSwatchCard, { backgroundColor: option.preview.background.card }]}>
+                <View style={[styles.themeSwatchDot, { backgroundColor: option.preview.text.accent }]} />
+                <View style={[styles.themeSwatchLine, { backgroundColor: option.preview.border.default }]} />
+              </View>
+              <LinearGradient
+                colors={option.preview.gradient.button}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.themeSwatchButton}
+              />
+            </LinearGradient>
+            <View style={styles.themeLabelRow}>
+              {option.value && <SchoolBadge school={school} size={18} />}
+              <Text style={[styles.themeLabel, { color: theme.text.primary }]} numberOfLines={1}>
+                {option.label}
+              </Text>
+              {option.selected && <Check size={14} color={theme.text.accent} />}
+            </View>
+          </TouchableOpacity>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function ResidenceModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const theme = useTheme();
   const user = useCurrentUser();
   const campuses = useCampuses();
   const halls = useResidenceHalls();
@@ -412,6 +486,16 @@ const styles = StyleSheet.create({
   settingCard: { marginBottom: spacing.sm },
   settingRow: { flexDirection: 'row', alignItems: 'center' },
   switchRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.sm },
+  themeSection: { paddingBottom: spacing.md, marginBottom: spacing.sm },
+  themeOptions: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.md },
+  themeOption: { flex: 1, borderWidth: 2, borderRadius: borderRadius.lg, padding: spacing.xs },
+  themeSwatch: { height: 84, borderRadius: borderRadius.md, padding: spacing.sm, justifyContent: 'space-between' },
+  themeSwatchCard: { borderRadius: borderRadius.sm, padding: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  themeSwatchDot: { width: 10, height: 10, borderRadius: 5 },
+  themeSwatchLine: { flex: 1, height: 4, borderRadius: 2 },
+  themeSwatchButton: { height: 14, borderRadius: 7 },
+  themeLabelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.xs, paddingVertical: spacing.sm },
+  themeLabel: { flex: 1, fontSize: fontSize.sm, fontWeight: fontWeight.medium },
   settingIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },
   settingText: { flex: 1, marginRight: spacing.sm },
   settingTitle: { fontSize: fontSize.base, fontWeight: fontWeight.medium },

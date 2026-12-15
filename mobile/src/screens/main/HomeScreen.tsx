@@ -21,8 +21,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 
-import { Card, GradientBackground, formatClassTime } from '../../components';
-import { useAppStore } from '../../store';
+import { Card, GradientBackground, SchoolBadge, formatClassTime } from '../../components';
 import { useCurrentUser, useProfiles, useRoles } from '../../api/profile';
 import { useMySchool } from '../../api/tenant';
 import { useAnnouncementsFeed } from '../../api/announcements';
@@ -30,7 +29,8 @@ import { useUpcomingEvents } from '../../api/events';
 import { classesToday, useClassSchedule } from '../../api/schedule';
 import { todaysMood, useRecentMoods } from '../../api/wellness';
 import { useStaffDashboardStats } from '../../api/staff';
-import { borderRadius, colors, darkTheme, fontSize, fontWeight, gradients, lightTheme, spacing } from '../../constants';
+import { borderRadius, colors, fontSize, fontWeight, spacing } from '../../constants';
+import { useTheme } from '../../hooks/useTheme';
 
 const formatEventDate = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -45,8 +45,7 @@ const timeAgo = (iso: string | null) => {
 
 export function HomeScreen() {
   const navigation = useNavigation();
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
   const user = useCurrentUser();
   const { isStaffView } = useRoles();
   const school = useMySchool();
@@ -129,7 +128,7 @@ export function HomeScreen() {
 
   const hallCard = (
     <LinearGradient
-      colors={darkMode ? gradients.dark.card : gradients.light.card}
+      colors={theme.gradient.card}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={styles.hallCard}
@@ -138,11 +137,14 @@ export function HomeScreen() {
         <Building size={28} color={theme.text.accent} />
         <View style={{ flex: 1 }}>
           <Text style={[styles.hallName, { color: theme.text.primary }]}>{user?.residence_hall ?? 'Your residence'}</Text>
-          <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>
-            {[school.data?.short_name ?? school.data?.name, user?.floor != null ? `Floor ${user.floor}` : null]
-              .filter(Boolean)
-              .join(' · ') || 'Set your hall in Profile'}
-          </Text>
+          <View style={styles.metaRow}>
+            {!!school.data && <SchoolBadge school={school.data} size={18} />}
+            <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>
+              {[school.data?.short_name ?? school.data?.name, user?.floor != null ? `Floor ${user.floor}` : null]
+                .filter(Boolean)
+                .join(' · ') || 'Set your hall in Profile'}
+            </Text>
+          </View>
         </View>
       </View>
       <View style={styles.hallActions}>
@@ -316,7 +318,7 @@ export function HomeScreen() {
   const staff = (
     <>
       <LinearGradient
-        colors={darkMode ? gradients.dark.accent : gradients.light.accent}
+        colors={theme.gradient.accent}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.staffCard}
@@ -409,6 +411,7 @@ const styles = StyleSheet.create({
   iconCircle: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   cardTitle: { fontSize: fontSize.base, fontWeight: fontWeight.semibold },
   cardMeta: { fontSize: fontSize.sm, marginTop: 2 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: 2 },
   time: { fontSize: fontSize.xs },
   empty: { fontSize: fontSize.base, textAlign: 'center' },
   swatch: { width: 10, height: 10, borderRadius: 5 },

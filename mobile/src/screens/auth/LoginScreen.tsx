@@ -2,16 +2,14 @@ import React, { useState } from 'react';
 import { Text, TouchableOpacity } from 'react-native';
 
 import { Button, Input } from '../../components';
-import { useAppStore } from '../../store';
 import { signIn } from '../../api/auth';
 import { errorMessage } from '../../api/errors';
-import { darkTheme, lightTheme } from '../../constants';
 import type { AuthScreenProps } from '../../navigation/types';
 import { AuthLayout, authStyles } from './AuthLayout';
+import { useTheme } from '../../hooks/useTheme';
 
 export function LoginScreen({ navigation }: AuthScreenProps<'Login'>) {
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

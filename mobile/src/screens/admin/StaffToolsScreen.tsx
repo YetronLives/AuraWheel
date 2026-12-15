@@ -17,19 +17,17 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { GradientBackground, Card } from '../../components';
-import { useAppStore } from '../../store';
 import { useRoles } from '../../api/profile';
 import {
   fontSize,
   fontWeight,
   spacing,
   borderRadius,
-  lightTheme,
-  darkTheme,
   colors,
   gradients,
 } from '../../constants';
 import type { RootStackParamList } from '../../navigation/types';
+import { useTheme } from '../../hooks/useTheme';
 
 type ToolItem = {
   title: string;
@@ -41,10 +39,9 @@ type ToolItem = {
 
 export function StaffToolsScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const darkMode = useAppStore((state) => state.darkMode);
   const { roleLabel, isSupervisor } = useRoles();
-  const theme = darkMode ? darkTheme : lightTheme;
-  const accentGradient = darkMode ? gradients.dark.accent : gradients.light.accent;
+  const theme = useTheme();
+  const accentGradient = theme.gradient.accent;
 
   const fieldTools: ToolItem[] = [
     {

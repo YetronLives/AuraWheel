@@ -5,17 +5,14 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Sparkles, type LucideIcon } from 'lucide-react-native';
 
 import { GradientBackground } from '../../components';
-import { useAppStore } from '../../store';
 import {
   borderRadius,
   colors,
-  darkTheme,
   fontSize,
   fontWeight,
-  gradients,
-  lightTheme,
   spacing,
 } from '../../constants';
+import { useTheme } from '../../hooks/useTheme';
 
 interface AuthLayoutProps {
   title: string;
@@ -25,9 +22,8 @@ interface AuthLayoutProps {
 }
 
 export function AuthLayout({ title, subtitle, icon: Icon = Sparkles, children }: AuthLayoutProps) {
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
-  const accentGradient = darkMode ? gradients.dark.accent : gradients.light.accent;
+  const theme = useTheme();
+  const accentGradient = theme.gradient.accent;
 
   return (
     <GradientBackground>

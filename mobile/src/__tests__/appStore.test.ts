@@ -18,10 +18,17 @@ describe('appStore', () => {
     expect(useAppStore.getState().viewAsStudent).toBe(true);
   });
 
-  it('clears per-user state on sign-out but keeps the theme', () => {
-    useAppStore.setState({ darkMode: true, viewAsStudent: true });
+  it('clears per-user state on sign-out but keeps the theme choices', () => {
+    useAppStore.setState({
+      darkMode: true,
+      viewAsStudent: true,
+      schoolTheme: true,
+      schoolPalette: { primary: '#ffc629', secondary: '#000000' },
+    });
     useAppStore.getState().resetForSignOut();
     expect(useAppStore.getState().viewAsStudent).toBe(false);
     expect(useAppStore.getState().darkMode).toBe(true);
+    expect(useAppStore.getState().schoolTheme).toBe(true);
+    expect(useAppStore.getState().schoolPalette).toBeNull();
   });
 });

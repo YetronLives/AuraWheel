@@ -3,16 +3,15 @@ import { ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card, GradientBackground, Input, ScreenHeader } from '../../components';
-import { useAppStore } from '../../store';
 import { deleteAccount } from '../../api/account';
 import { errorMessage } from '../../api/errors';
-import { colors, darkTheme, fontSize, fontWeight, lightTheme, spacing } from '../../constants';
+import { colors, fontSize, fontWeight, spacing } from '../../constants';
+import { useTheme } from '../../hooks/useTheme';
 
 const CONFIRM_WORD = 'DELETE';
 
 export function DeleteAccountScreen() {
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
   const [confirm, setConfirm] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');

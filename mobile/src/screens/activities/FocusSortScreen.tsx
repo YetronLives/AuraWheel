@@ -12,23 +12,20 @@ import { useNavigation } from '@react-navigation/native';
 import { ArrowLeft, Plus, X, Check } from 'lucide-react-native';
 
 import { GradientBackground, Button, Input, Card } from '../../components';
-import { useAppStore } from '../../store';
 import { useAddTask, useDeleteTask, useTasks, useUpdateTask } from '../../api/wellness';
-import { 
-  fontSize, 
-  fontWeight, 
-  spacing, 
+import {
+  fontSize,
+  fontWeight,
+  spacing,
   borderRadius,
-  lightTheme, 
-  darkTheme,
   colors,
 } from '../../constants';
 import type { TaskPriority } from '../../types';
+import { useTheme } from '../../hooks/useTheme';
 
 export function FocusSortScreen() {
   const navigation = useNavigation();
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
 
   const tasksQuery = useTasks();
   const addTaskMutation = useAddTask();

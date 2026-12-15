@@ -10,8 +10,8 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { Eye, EyeOff } from 'lucide-react-native';
-import { useAppStore } from '../store';
-import { borderRadius, fontSize, fontWeight, spacing, lightTheme, darkTheme, colors } from '../constants';
+import { borderRadius, fontSize, fontWeight, spacing, colors } from '../constants';
+import { useTheme } from '../hooks/useTheme';
 
 interface InputProps {
   value: string;
@@ -60,8 +60,7 @@ export function Input({
   onBlur,
   accessibilityLabel,
 }: InputProps) {
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
   const [isFocused, setIsFocused] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 

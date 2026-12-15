@@ -3,20 +3,20 @@ import { StyleSheet, Switch, Text, View } from 'react-native';
 import { Bell, CalendarDays, Heart, Megaphone } from 'lucide-react-native';
 
 import { Card } from '../../components';
-import { useAppStore, useUserId } from '../../store';
+import { useUserId } from '../../store';
 import { useSavePreferences } from '../../api/profile';
 import { registerPushToken } from '../../api/push';
 import { errorMessage, reportError } from '../../api/errors';
 import { requestNotificationPermission, scheduleMoodReminder } from '../../lib/notifications';
-import { borderRadius, darkTheme, fontSize, fontWeight, lightTheme, spacing } from '../../constants';
+import { borderRadius, fontSize, fontWeight, spacing } from '../../constants';
 import type { OnboardingScreenProps } from '../../navigation/types';
 import { OnboardingLayout } from './OnboardingLayout';
+import { useTheme } from '../../hooks/useTheme';
 
 const DEFAULT_REMINDER_TIME = '20:00';
 
 export function NotificationPermissionScreen({ navigation }: OnboardingScreenProps<'NotificationPermission'>) {
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
+  const theme = useTheme();
   const userId = useUserId();
   const savePreferences = useSavePreferences();
 
