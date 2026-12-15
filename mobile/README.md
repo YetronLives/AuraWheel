@@ -15,7 +15,7 @@ The first pilot is at Kennesaw State University (KSU), shipped through TestFligh
 
 - Node 24 LTS (Expo SDK 58 supports Node 22.13+, 24.3+ and 26+; Node 25 is not supported)
 - [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) and Docker, for the local database
-- [EAS CLI](https://docs.expo.dev/eas/) (`npm i -g eas-cli`), for builds
+- [EAS CLI](https://docs.expo.dev/eas/) 28.4 or newer (`npm i -g eas-cli`), for builds. Older versions can't read `app.config.ts`.
 
 ## Getting started
 
@@ -84,12 +84,12 @@ GitHub Actions (`.github/workflows/mobile.yml`) runs all of these on every push 
 
 Build settings live in `app.config.ts`, which layers per-environment values over `app.json`, and in `eas.json`. Each build profile (`development`, `preview`, `production`) reads its own EAS environment and publishes updates to its own channel.
 
-1. **Create the EAS project.** Run `eas login`, then `eas init`. Copy the project ID it prints into `app.json` under `expo.extra.eas.projectId`, or set `EAS_PROJECT_ID`. This also turns on over-the-air updates.
-2. **Add environment variables** for each environment (`development`, `preview`, `production`), for example:
+1. **EAS project.** The app is linked to [@yetron/campaura](https://expo.dev/accounts/yetron/projects/campaura) through `owner` and `extra.eas.projectId` in `app.json`. Sign in with `eas login` as a member of the `yetron` account.
+2. **Environment variables.** `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` are set for `preview` and `production`. Add them to `development` before using that profile. Add others the same way, for example:
    ```bash
-   eas env:create --environment production --name EXPO_PUBLIC_SUPABASE_URL --value https://<ref>.supabase.co --visibility plaintext
-   eas env:create --environment production --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value <anon key> --visibility plaintext
-   eas env:create --environment production --name GOOGLE_MAPS_ANDROID_API_KEY --value <key> --visibility secret
+   eas env:create --environment development --name EXPO_PUBLIC_SUPABASE_URL --value https://<ref>.supabase.co --visibility plaintext
+   eas env:create --environment development --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value <anon key> --visibility sensitive
+   eas env:create --environment preview --environment production --name GOOGLE_MAPS_ANDROID_API_KEY --value <key> --visibility secret
    ```
    Optional: `EXPO_PUBLIC_SENTRY_DSN`, plus `SENTRY_ORG`, `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN` to upload source maps. Also optional: `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_TERMS_URL` and `EXPO_PUBLIC_SUPPORT_EMAIL`. iOS uses Apple Maps, so it needs no Maps key.
 3. **Build and send to TestFlight:**

@@ -56,6 +56,12 @@
       "expo-font",
       "expo-status-bar",
       "@sentry/react-native"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "7cb1ddad-9f01-49a4-bbbf-18880ad49703"
+      }
+    },
+    "owner": "yetron"
   }
 }
