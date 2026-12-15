@@ -7,6 +7,7 @@
   },
   "exclude": [
     "node_modules",
-    "supabase/edge-functions"
+    // Edge functions run on Deno and are type-checked by the Supabase CLI.
+    "supabase"
   ]
 }

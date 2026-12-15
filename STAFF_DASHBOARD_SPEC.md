@@ -71,9 +71,10 @@ block (and always re-check the caller's role + school server-side before using i
 
 ## 4. Shared Supabase backend (read this before coding)
 
-Schema lives in the mobile repo at `mobile/supabase/schema.sql` with incremental migrations in
-`mobile/supabase/migrations/`. The dashboard repo should **not** redefine tables; coordinate any new
-tables/columns as new numbered migrations in that same folder (or a shared db package).
+The schema is defined only by the numbered migrations in `mobile/supabase/migrations/` (applied with
+the Supabase CLI: `supabase db push`). The dashboard repo should **not** redefine tables; coordinate
+any new tables/columns as new numbered migrations in that same folder (or a shared db package).
+Generate TypeScript types from the live schema with `supabase gen types typescript --linked`.
 
 ### 4.1 Key tables
 

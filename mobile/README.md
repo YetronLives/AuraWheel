@@ -49,13 +49,14 @@ Campaura (formerly AuraWheel) is a campus residence app: residents join their sc
    EXPO_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
    ```
 
-4. Set up Supabase database:
-   - Go to your Supabase project
-   - Run the SQL from `supabase/schema.sql` in the SQL editor
+4. Set up the database (migrations in `supabase/migrations/` are the source of truth):
+   ```bash
+   supabase link --project-ref your-project-ref
+   supabase db push
+   ```
 
 5. Deploy the AI Edge Function:
    ```bash
-   cd supabase/edge-functions/ai-chat
    supabase functions deploy ai-chat
    ```
 
@@ -101,8 +102,9 @@ mobile/
 │   ├── types/          # TypeScript types
 │   └── utils/          # Helper functions
 ├── supabase/
-│   ├── schema.sql      # Database schema
-│   └── edge-functions/ # Supabase Edge Functions
+│   ├── config.toml     # Supabase CLI config (local dev stack)
+│   ├── migrations/     # Database schema, applied in order
+│   └── functions/      # Supabase Edge Functions (Deno)
 └── assets/             # Images, fonts
 ```
 
