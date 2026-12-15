@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -44,8 +44,8 @@ export function BreathingActivityScreen() {
   const [countdown, setCountdown] = useState(BREATHING_PATTERN.inhale);
   const [cycles, setCycles] = useState(0);
   
-  const scaleAnim = useRef(new Animated.Value(1)).current;
-  const opacityAnim = useRef(new Animated.Value(0.6)).current;
+  const [scaleAnim] = useState(() => new Animated.Value(1));
+  const [opacityAnim] = useState(() => new Animated.Value(0.6));
 
   useEffect(() => {
     let interval: ReturnType<typeof setInterval>;
@@ -108,7 +108,7 @@ export function BreathingActivityScreen() {
         ]).start();
       }
     }
-  }, [phase, isActive]);
+  }, [phase, isActive, scaleAnim, opacityAnim]);
 
   const handleToggle = () => {
     setIsActive(!isActive);

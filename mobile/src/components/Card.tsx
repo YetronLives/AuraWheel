@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   View,
-  StyleSheet,
   ViewStyle,
   StyleProp,
   TouchableOpacity,
@@ -109,7 +108,5 @@ export function Card({
 
   return defaultContent;
 }
-
-const styles = StyleSheet.create({});
 
 export default Card;

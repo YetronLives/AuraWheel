@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -12,13 +12,12 @@ import { ArrowLeft, RotateCcw } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 
-import { GradientBackground, Button, Card } from '../../components';
+import { GradientBackground, Card } from '../../components';
 import { useAppStore } from '../../store';
 import { 
   fontSize, 
   fontWeight, 
   spacing, 
-  borderRadius,
   lightTheme, 
   darkTheme,
   colors,
@@ -44,8 +43,8 @@ export function MindfulTapsScreen() {
 
   const [tapCount, setTapCount] = useState(0);
   const [currentAffirmation, setCurrentAffirmation] = useState(0);
-  const scaleAnim = useRef(new Animated.Value(1)).current;
-  const rippleAnim = useRef(new Animated.Value(0)).current;
+  const [scaleAnim] = useState(() => new Animated.Value(1));
+  const [rippleAnim] = useState(() => new Animated.Value(0));
 
   const handleTap = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);

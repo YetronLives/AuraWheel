@@ -17,7 +17,7 @@ describe('Button Component', () => {
   });
 
   it('shows loading indicator when loading is true', () => {
-    const { queryByText, getByTestId } = render(
+    const { queryByText } = render(
       <Button title="Loading" onPress={() => {}} loading={true} />
     );
     

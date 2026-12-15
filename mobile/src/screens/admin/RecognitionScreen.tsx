@@ -39,7 +39,7 @@ export function RecognitionScreen() {
   const theme = darkMode ? darkTheme : lightTheme;
 
   const recognitions = useRecognitions();
-  const items = recognitions.data ?? [];
+  const items = useMemo(() => recognitions.data ?? [], [recognitions.data]);
   const loading = recognitions.isLoading;
   const refreshing = recognitions.isRefetching;
   const onRefresh = () => void recognitions.refetch();

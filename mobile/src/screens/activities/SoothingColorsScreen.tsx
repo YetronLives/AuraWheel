@@ -1,11 +1,10 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   Animated,
-  Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -13,25 +12,13 @@ import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 
-import { GradientBackground } from '../../components';
-import { useAppStore } from '../../store';
-import { 
-  fontSize, 
-  fontWeight, 
-  spacing, 
-  borderRadius,
-  lightTheme, 
-  darkTheme,
-  colors,
-} from '../../constants';
+import { fontSize, fontWeight, spacing, colors } from '../../constants';
 
-const { width, height } = Dimensions.get('window');
-
-const SOOTHING_COLORS: Array<{
+const SOOTHING_COLORS: {
   name: string;
   gradient: readonly [string, string, string];
   description: string;
-}> = [
+}[] = [
   {
     name: 'Calm Ocean',
     gradient: ['#667eea', '#764ba2', '#667eea'] as const,
@@ -61,12 +48,9 @@ const SOOTHING_COLORS: Array<{
 
 export function SoothingColorsScreen() {
   const navigation = useNavigation();
-  const darkMode = useAppStore((state) => state.darkMode);
-  const theme = darkMode ? darkTheme : lightTheme;
-
   const [currentIndex, setCurrentIndex] = useState(0);
-  const fadeAnim = useRef(new Animated.Value(1)).current;
-  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const [fadeAnim] = useState(() => new Animated.Value(1));
+  const [pulseAnim] = useState(() => new Animated.Value(1));
 
   const currentColor = SOOTHING_COLORS[currentIndex];
 
@@ -89,7 +73,7 @@ export function SoothingColorsScreen() {
     pulse.start();
 
     return () => pulse.stop();
-  }, []);
+  }, [pulseAnim]);
 
   const changeColor = (direction: 'prev' | 'next') => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);

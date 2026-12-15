@@ -42,7 +42,7 @@ export function ScheduleScreen({ navigation }: RootScreenProps<'Schedule'>) {
   const [editing, setEditing] = useState<ClassSchedule | null>(null);
   const [formInitial, setFormInitial] = useState<ClassForm | null>(null);
 
-  const classes = schedule.data ?? [];
+  const classes = useMemo(() => schedule.data ?? [], [schedule.data]);
   const classesByDay = useMemo(() => {
     const counts: Record<string, number> = {};
     classes.forEach((c) => c.days?.forEach((d) => (counts[d] = (counts[d] ?? 0) + 1)));

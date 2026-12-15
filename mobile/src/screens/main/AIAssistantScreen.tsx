@@ -17,7 +17,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ArrowLeft, Send, Mic, Sparkles } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { GradientBackground, Button } from '../../components';
+import { GradientBackground } from '../../components';
 import { useAppStore } from '../../store';
 import { supabase } from '../../api/supabase';
 import { 

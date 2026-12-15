@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { ArrowLeft, Plus, X, GripVertical, Check } from 'lucide-react-native';
+import { ArrowLeft, Plus, X, Check } from 'lucide-react-native';
 
 import { GradientBackground, Button, Input, Card } from '../../components';
 import { useAppStore } from '../../store';

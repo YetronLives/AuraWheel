@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -112,13 +112,16 @@ export function ClassFormModal({ visible, initial, editing, places, saving, erro
   const [picker, setPicker] = useState<'start' | 'end' | null>(null);
   const [choosingPlace, setChoosingPlace] = useState(false);
 
-  useEffect(() => {
+  // Start from `initial` each time the modal opens or is given a new class.
+  const [shown, setShown] = useState({ visible, initial });
+  if (shown.visible !== visible || shown.initial !== initial) {
+    setShown({ visible, initial });
     if (visible) {
       setForm(initial);
       setPicker(null);
       setChoosingPlace(false);
     }
-  }, [visible, initial]);
+  }
 
   const toggleDay = (day: string) =>
     setForm((f) => ({ ...f, days: f.days.includes(day) ? f.days.filter((d) => d !== day) : [...f.days, day] }));

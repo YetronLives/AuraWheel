@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Bell, Brain, Eye, Target } from 'lucide-react-native';
@@ -39,9 +39,11 @@ export function WellbeingSettingsScreen({ navigation }: RootScreenProps<'Wellbei
   const [aiInsights, setAiInsights] = useState(true);
   const [permissionDenied, setPermissionDenied] = useState(false);
 
-  useEffect(() => {
+  // Fill the form whenever saved preferences arrive.
+  const [loadedPrefs, setLoadedPrefs] = useState<typeof preferences.data>(undefined);
+  if (preferences.data && preferences.data !== loadedPrefs) {
     const prefs = preferences.data;
-    if (!prefs) return;
+    setLoadedPrefs(prefs);
     const first = hhmm(prefs.reminder_time);
     const second = hhmm(prefs.second_reminder_time);
     setMode(!first ? 'off' : second ? 'twice' : 'once');
@@ -50,7 +52,7 @@ export function WellbeingSettingsScreen({ navigation }: RootScreenProps<'Wellbei
     setGentle(prefs.gentle_reminders ?? true);
     setGoals(prefs.goals ?? []);
     setAiInsights(prefs.ai_insights ?? true);
-  }, [preferences.data]);
+  }
 
   const handleSave = async () => {
     setPermissionDenied(false);

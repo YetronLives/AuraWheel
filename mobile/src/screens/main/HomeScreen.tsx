@@ -21,7 +21,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 
-import { Card, GradientBackground } from '../../components';
+import { Card, GradientBackground, formatClassTime } from '../../components';
 import { useAppStore } from '../../store';
 import { useCurrentUser, useProfiles, useRoles } from '../../api/profile';
 import { useMySchool } from '../../api/tenant';
@@ -30,7 +30,6 @@ import { useUpcomingEvents } from '../../api/events';
 import { classesToday, useClassSchedule } from '../../api/schedule';
 import { todaysMood, useRecentMoods } from '../../api/wellness';
 import { useStaffDashboardStats } from '../../api/staff';
-import { formatClassTime } from '../../components';
 import { borderRadius, colors, darkTheme, fontSize, fontWeight, gradients, lightTheme, spacing } from '../../constants';
 
 const formatEventDate = (iso: string) =>

@@ -75,7 +75,7 @@ export function CampusMapScreen() {
   const region = campusRegion(campus) ?? FALLBACK_REGION;
 
   const placesQuery = useCampusPlaces(campusId);
-  const places = placesQuery.data ?? [];
+  const places = useMemo(() => placesQuery.data ?? [], [placesQuery.data]);
   const loading = placesQuery.isLoading;
   const createPlace = useCreateCampusPlace();
   const resources = useCampusResources();

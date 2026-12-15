@@ -66,7 +66,6 @@ export type OnboardingScreenProps<T extends keyof OnboardingStackParamList> = Na
 
 declare global {
   // Types useNavigation() without generics in every screen.
-  // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace ReactNavigation {
     // eslint-disable-next-line @typescript-eslint/no-empty-object-type
     interface RootParamList extends RootStackParamList {}
