@@ -163,8 +163,9 @@ Deno.serve(async (req) => {
     return json({ error: 'The assistant is unavailable right now.' }, 503, origin);
   }
 
-  const [{ data: profile }, { data: moods }, { data: resources }] = await Promise.all([
+  const [{ data: profile }, { data: prefs }, { data: moods }, { data: resources }] = await Promise.all([
     supabase.from('users').select('name, residence_hall').eq('id', user.id).maybeSingle(),
+    supabase.from('user_preferences').select('ai_insights').eq('user_id', user.id).maybeSingle(),
     supabase
       .from('mood_logs')
       .select('primary_emotion, intensity, logged_at')
@@ -182,7 +183,8 @@ Deno.serve(async (req) => {
   const contextLines: string[] = [];
   if (firstName) contextLines.push(`The student's first name is ${firstName}.`);
   if (profile?.residence_hall) contextLines.push(`They live in ${profile.residence_hall}.`);
-  if (moods && moods.length > 0) {
+  // People can turn off personalized suggestions in Wellbeing settings.
+  if (prefs?.ai_insights !== false && moods && moods.length > 0) {
     const summary = moods
       .map((m) => `${m.primary_emotion}${m.intensity ? ` (${m.intensity}/10)` : ''}`)
       .join(', ');
