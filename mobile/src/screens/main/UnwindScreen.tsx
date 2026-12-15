@@ -87,7 +87,7 @@ export function UnwindScreen() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={12}>
             <ArrowLeft size={24} color={theme.text.primary} />
           </TouchableOpacity>
           <Text style={[styles.title, { color: theme.text.primary }]}>
@@ -101,7 +101,7 @@ export function UnwindScreen() {
             {activities.map((activity) => {
               const Icon = activity.icon;
               return (
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   key={activity.id}
                   onPress={() => navigation.navigate(activity.screen as any)}
                   style={styles.activityWrapper}

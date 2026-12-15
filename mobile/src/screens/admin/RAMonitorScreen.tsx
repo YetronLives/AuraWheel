@@ -95,7 +95,7 @@ export function RAMonitorScreen() {
     <GradientBackground>
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
+          <TouchableOpacity onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={12}>
             <ArrowLeft size={24} color={theme.text.primary} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: theme.text.primary }]}>RA Monitor</Text>
@@ -106,7 +106,7 @@ export function RAMonitorScreen() {
           {(['flags', 'residents'] as Tab[]).map((t) => {
             const active = tab === t;
             return (
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 key={t}
                 onPress={() => setTab(t)}
                 style={[styles.tab, { backgroundColor: active ? theme.text.accent : 'transparent' }]}
@@ -159,13 +159,13 @@ export function RAMonitorScreen() {
                       <Text style={[styles.flagNote, { color: theme.text.secondary }]}>{flag.note}</Text>
                     )}
                     <View style={styles.flagActions}>
-                      <TouchableOpacity
+                      <TouchableOpacity accessibilityRole="button"
                         style={[styles.flagActionBtn, { backgroundColor: theme.background.card }]}
                         onPress={() => handleFlagAction(flag.id, 'acknowledged')}
                       >
                         <Text style={[styles.flagActionText, { color: theme.text.accent }]}>Acknowledge</Text>
                       </TouchableOpacity>
-                      <TouchableOpacity
+                      <TouchableOpacity accessibilityRole="button"
                         style={[styles.flagActionBtn, { backgroundColor: colors.green[500] }]}
                         onPress={() => handleFlagAction(flag.id, 'resolved')}
                       >
@@ -188,7 +188,7 @@ export function RAMonitorScreen() {
                   </Card>
                 )}
                 {residents.map((resident) => (
-                  <TouchableOpacity key={resident.id} onPress={() => openResident(resident)}>
+                  <TouchableOpacity accessibilityRole="button" key={resident.id} onPress={() => openResident(resident)}>
                     <Card variant="default" padding="md" style={styles.residentCard}>
                       <View style={styles.residentRow}>
                         <View>
@@ -227,7 +227,7 @@ export function RAMonitorScreen() {
                     {residentLabel(selectedResident)}
                   </Text>
                 </View>
-                <TouchableOpacity onPress={() => setSelectedResident(null)}>
+                <TouchableOpacity onPress={() => setSelectedResident(null)} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}>
                   <X size={24} color={theme.text.muted} />
                 </TouchableOpacity>
               </View>

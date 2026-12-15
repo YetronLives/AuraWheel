@@ -225,7 +225,7 @@ export function CampusMapScreen() {
       <SafeAreaView style={styles.container} edges={['top']}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
+          <TouchableOpacity onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={12}>
             <ArrowLeft size={24} color={theme.text.primary} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: theme.text.primary }]}>Campus Map</Text>
@@ -274,7 +274,7 @@ export function CampusMapScreen() {
             const Icon = meta.icon;
             const active = activeCategories.has(category);
             return (
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 key={category}
                 onPress={() => toggleCategory(category)}
                 style={[
@@ -341,7 +341,7 @@ export function CampusMapScreen() {
           {addMode && (
             <View style={[styles.addBanner, { backgroundColor: theme.text.accent }]}>
               <Text style={styles.addBannerText}>Tap the map to place the new location</Text>
-              <TouchableOpacity onPress={() => setAddMode(false)}>
+              <TouchableOpacity onPress={() => setAddMode(false)} accessibilityRole="button" accessibilityLabel="Stop adding a place" hitSlop={12}>
                 <X size={18} color={colors.white} />
               </TouchableOpacity>
             </View>
@@ -353,6 +353,8 @@ export function CampusMapScreen() {
               style={[styles.fab, { backgroundColor: theme.text.accent }]}
               onPress={startAddMode}
               activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Add a place to the map"
             >
               <Plus size={24} color={colors.white} />
             </TouchableOpacity>
@@ -415,7 +417,7 @@ export function CampusMapScreen() {
                     </View>
                   )}
                   {!!place.phone && (
-                    <TouchableOpacity
+                    <TouchableOpacity accessibilityRole="button"
                       onPress={() => handlePhoneCall(place.phone!)}
                       style={styles.detailRow}
                       activeOpacity={0.7}
@@ -427,7 +429,7 @@ export function CampusMapScreen() {
                     </TouchableOpacity>
                   )}
                   {hasCoord && (
-                    <TouchableOpacity
+                    <TouchableOpacity accessibilityRole="button"
                       onPress={() => openDirections(place)}
                       style={styles.detailRow}
                       activeOpacity={0.7}
@@ -450,7 +452,7 @@ export function CampusMapScreen() {
             </Text>
             <View style={styles.emergencyContent}>
               <Text style={[styles.emergencyText, { color: theme.text.secondary }]}>Call </Text>
-              <TouchableOpacity onPress={() => handlePhoneCall('911')}>
+              <TouchableOpacity accessibilityRole="button" onPress={() => handlePhoneCall('911')}>
                 <Text style={[styles.emergencyPhone, { color: colors.red[500] }]}>911</Text>
               </TouchableOpacity>
               {!!campusSafety?.phone && (
@@ -458,7 +460,7 @@ export function CampusMapScreen() {
                   <Text style={[styles.emergencyText, { color: theme.text.secondary }]}>
                     {' '}or {campusSafety.title}:{' '}
                   </Text>
-                  <TouchableOpacity onPress={() => handlePhoneCall(campusSafety.phone!)}>
+                  <TouchableOpacity accessibilityRole="button" onPress={() => handlePhoneCall(campusSafety.phone!)}>
                     <Text style={[styles.emergencyPhone, { color: colors.red[500] }]}>{campusSafety.phone}</Text>
                   </TouchableOpacity>
                 </>
@@ -481,7 +483,7 @@ export function CampusMapScreen() {
             <View style={[styles.modalCard, { backgroundColor: theme.background.primary }]}>
               <View style={styles.modalHeader}>
                 <Text style={[styles.modalTitle, { color: theme.text.primary }]}>New location</Text>
-                <TouchableOpacity onPress={cancelDraft}>
+                <TouchableOpacity onPress={cancelDraft} accessibilityRole="button" accessibilityLabel="Cancel new place" hitSlop={12}>
                   <X size={24} color={theme.text.secondary} />
                 </TouchableOpacity>
               </View>
@@ -507,7 +509,7 @@ export function CampusMapScreen() {
                     const Icon = meta.icon;
                     const active = form.category === category;
                     return (
-                      <TouchableOpacity
+                      <TouchableOpacity accessibilityRole="button"
                         key={category}
                         onPress={() => setForm((f) => ({ ...f, category }))}
                         style={[
@@ -570,7 +572,7 @@ export function CampusMapScreen() {
                   style={[styles.input, { backgroundColor: theme.background.card, color: theme.text.primary, borderColor: theme.border.default }]}
                 />
 
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   style={[styles.submitBtn, { opacity: form.name.trim() && !submitting ? 1 : 0.6 }]}
                   onPress={submitNewPlace}
                   disabled={!form.name.trim() || submitting}

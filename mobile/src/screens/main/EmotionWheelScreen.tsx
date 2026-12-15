@@ -107,7 +107,7 @@ export function EmotionWheelScreen() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.topBackButton}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.topBackButton} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={12}>
             <ArrowLeft size={24} color={theme.text.primary} />
           </TouchableOpacity>
           <Text style={[styles.title, { color: theme.text.primary }]}>
@@ -133,6 +133,9 @@ export function EmotionWheelScreen() {
                     <TouchableOpacity
                       key={emotion.name}
                       onPress={() => handlePrimarySelect(emotion.name)}
+                      accessibilityRole="button"
+                      accessibilityLabel={emotion.name}
+                      accessibilityHint="Shows more specific feelings"
                       style={[
                         styles.emotionButton,
                         {
@@ -168,6 +171,9 @@ export function EmotionWheelScreen() {
                     <TouchableOpacity
                       key={emotion}
                       onPress={() => handleSecondarySelect(emotion)}
+                      accessibilityRole="button"
+                      accessibilityLabel={emotion}
+                      accessibilityState={{ selected: isSelected }}
                       style={styles.secondaryButtonWrapper}
                     >
                       {isSelected ? (

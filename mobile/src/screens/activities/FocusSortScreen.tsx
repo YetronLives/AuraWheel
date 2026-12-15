@@ -79,7 +79,7 @@ export function FocusSortScreen() {
       <SafeAreaView style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
+          <TouchableOpacity onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={12}>
             <ArrowLeft size={24} color={theme.text.primary} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: theme.text.primary }]}>
@@ -128,7 +128,7 @@ export function FocusSortScreen() {
                   </View>
                 </Card>
               ) : (
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   onPress={() => setShowInput(true)}
                   style={[styles.addButton, { borderColor: theme.text.accent }]}
                 >
@@ -155,6 +155,9 @@ export function FocusSortScreen() {
                       <View style={styles.taskRow}>
                         <TouchableOpacity
                           onPress={() => toggleComplete(task.id)}
+                          accessibilityRole="checkbox"
+                          accessibilityLabel={task.text}
+                          accessibilityState={{ checked: !!task.completed }}
                           style={[
                             styles.checkbox,
                             {
@@ -181,7 +184,7 @@ export function FocusSortScreen() {
                           
                           <View style={styles.priorityButtons}>
                             {(['high', 'medium', 'low'] as TaskPriority[]).map((p) => (
-                              <TouchableOpacity
+                              <TouchableOpacity accessibilityRole="button"
                                 key={p}
                                 onPress={() => setPriority(task.id, p)}
                                 style={[
@@ -211,7 +214,7 @@ export function FocusSortScreen() {
                           </View>
                         </View>
                         
-                        <TouchableOpacity onPress={() => removeTask(task.id)}>
+                        <TouchableOpacity onPress={() => removeTask(task.id)} accessibilityRole="button" accessibilityLabel={`Delete ${task.text}`} hitSlop={8}>
                           <X size={20} color={theme.text.muted} />
                         </TouchableOpacity>
                       </View>

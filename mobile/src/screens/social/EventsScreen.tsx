@@ -164,12 +164,12 @@ export function EventsScreen() {
     <GradientBackground>
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
+          <TouchableOpacity onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={12}>
             <ArrowLeft size={24} color={theme.text.primary} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: theme.text.primary }]}>Events</Text>
           {canCreate ? (
-            <TouchableOpacity onPress={() => setShowCreate(true)}>
+            <TouchableOpacity onPress={() => setShowCreate(true)} accessibilityRole="button" accessibilityLabel="Create event" hitSlop={12}>
               <Plus size={24} color={theme.text.accent} />
             </TouchableOpacity>
           ) : (
@@ -230,7 +230,7 @@ export function EventsScreen() {
                     {(['going', 'maybe', 'declined'] as RsvpStatus[]).map((s) => {
                       const active = status === s;
                       return (
-                        <TouchableOpacity
+                        <TouchableOpacity accessibilityRole="button"
                           key={s}
                           onPress={() => handleRSVP(event.id, s)}
                           style={[
@@ -267,13 +267,13 @@ export function EventsScreen() {
             <View style={[styles.modalContent, { backgroundColor: theme.background.cardSolid }]}>
               <View style={styles.modalHeader}>
                 <Text style={[styles.modalTitle, { color: theme.text.primary }]}>New Event</Text>
-                <TouchableOpacity onPress={() => setShowCreate(false)}>
+                <TouchableOpacity onPress={() => setShowCreate(false)} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}>
                   <X size={24} color={theme.text.muted} />
                 </TouchableOpacity>
               </View>
               <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                 {/* Poster picker */}
-                <TouchableOpacity onPress={pickPoster} activeOpacity={0.8}>
+                <TouchableOpacity accessibilityRole="button" onPress={pickPoster} activeOpacity={0.8}>
                   {posterUri ? (
                     <Image source={{ uri: posterUri }} style={styles.posterPreview} resizeMode="cover" />
                   ) : (
@@ -286,7 +286,7 @@ export function EventsScreen() {
                   )}
                 </TouchableOpacity>
                 {posterUri && (
-                  <TouchableOpacity onPress={pickPoster}>
+                  <TouchableOpacity accessibilityRole="button" onPress={pickPoster}>
                     <Text style={[styles.changePosterText, { color: theme.text.accent }]}>
                       Change poster
                     </Text>
@@ -318,7 +318,7 @@ export function EventsScreen() {
 
                 {/* Date & time picker */}
                 <Text style={[styles.fieldLabel, { color: theme.text.secondary }]}>Starts at</Text>
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   onPress={openPicker}
                   style={[styles.dateButton, { backgroundColor: theme.input.background, borderColor: theme.input.border }]}
                 >

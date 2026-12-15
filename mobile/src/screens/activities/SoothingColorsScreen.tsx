@@ -122,6 +122,8 @@ export function SoothingColorsScreen() {
           <TouchableOpacity 
             onPress={() => navigation.goBack()}
             style={styles.backButton}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
           >
             <ArrowLeft size={24} color={colors.white} />
           </TouchableOpacity>
@@ -142,6 +144,8 @@ export function SoothingColorsScreen() {
           <TouchableOpacity
             onPress={() => changeColor('prev')}
             style={styles.navButton}
+            accessibilityRole="button"
+            accessibilityLabel="Previous color"
           >
             <ChevronLeft size={32} color={colors.white} />
           </TouchableOpacity>
@@ -161,6 +165,8 @@ export function SoothingColorsScreen() {
           <TouchableOpacity
             onPress={() => changeColor('next')}
             style={styles.navButton}
+            accessibilityRole="button"
+            accessibilityLabel="Next color"
           >
             <ChevronRight size={32} color={colors.white} />
           </TouchableOpacity>

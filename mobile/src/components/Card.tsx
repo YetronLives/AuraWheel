@@ -16,6 +16,7 @@ interface CardProps {
   style?: StyleProp<ViewStyle>;
   padding?: 'none' | 'sm' | 'md' | 'lg';
   shadow?: boolean;
+  accessibilityLabel?: string;
 }
 
 export function Card({
@@ -25,6 +26,7 @@ export function Card({
   style,
   padding = 'lg',
   shadow = true,
+  accessibilityLabel,
 }: CardProps) {
   const darkMode = useAppStore((state) => state.darkMode);
   const theme = darkMode ? darkTheme : lightTheme;
@@ -75,7 +77,7 @@ export function Card({
 
     if (onPress) {
       return (
-        <TouchableOpacity onPress={onPress} activeOpacity={0.8}>
+        <TouchableOpacity onPress={onPress} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={accessibilityLabel}>
           {content}
         </TouchableOpacity>
       );
@@ -100,7 +102,7 @@ export function Card({
 
   if (onPress) {
     return (
-      <TouchableOpacity onPress={onPress} activeOpacity={0.8}>
+      <TouchableOpacity onPress={onPress} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={accessibilityLabel}>
         {defaultContent}
       </TouchableOpacity>
     );

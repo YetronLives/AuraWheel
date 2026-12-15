@@ -70,11 +70,11 @@ export function RecognitionScreen() {
     <GradientBackground>
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
+          <TouchableOpacity onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={12}>
             <ArrowLeft size={24} color={theme.text.primary} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: theme.text.primary }]}>Recognition</Text>
-          <TouchableOpacity onPress={() => setShowForm(true)}>
+          <TouchableOpacity onPress={() => setShowForm(true)} accessibilityRole="button" accessibilityLabel="Give recognition" hitSlop={12}>
             <Plus size={24} color={theme.text.accent} />
           </TouchableOpacity>
         </View>
@@ -128,7 +128,7 @@ export function RecognitionScreen() {
             <View style={[styles.modalContent, { backgroundColor: theme.background.cardSolid }]}>
               <View style={styles.modalHeader}>
                 <Text style={[styles.modalTitle, { color: theme.text.primary }]}>Send recognition</Text>
-                <TouchableOpacity onPress={() => setShowForm(false)}>
+                <TouchableOpacity onPress={() => setShowForm(false)} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}>
                   <X size={24} color={theme.text.muted} />
                 </TouchableOpacity>
               </View>
@@ -148,7 +148,7 @@ export function RecognitionScreen() {
                 {CATEGORIES.map((c) => {
                   const active = category === c.value;
                   return (
-                    <TouchableOpacity
+                    <TouchableOpacity accessibilityRole="button"
                       key={c.value}
                       onPress={() => setCategory(c.value)}
                       style={[

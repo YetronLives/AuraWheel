@@ -61,7 +61,7 @@ export function IncidentReportScreen() {
     <GradientBackground>
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
+          <TouchableOpacity onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={12}>
             <ArrowLeft size={24} color={theme.text.primary} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: theme.text.primary }]}>Report a Concern</Text>
@@ -84,7 +84,7 @@ export function IncidentReportScreen() {
 
             {/* Resident picker */}
             <Text style={[styles.fieldLabel, { color: theme.text.secondary }]}>Resident</Text>
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               style={[styles.selector, { backgroundColor: theme.background.card, borderColor: theme.border.default }]}
               onPress={() => setPickerOpen(true)}
             >
@@ -100,7 +100,7 @@ export function IncidentReportScreen() {
               {SEVERITIES.map((s) => {
                 const active = severity === s.value;
                 return (
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     key={s.value}
                     onPress={() => setSeverity(s.value)}
                     style={[
@@ -148,7 +148,7 @@ export function IncidentReportScreen() {
             <View style={[styles.modalContent, { backgroundColor: theme.background.cardSolid }]}>
               <View style={styles.modalHeader}>
                 <Text style={[styles.modalTitle, { color: theme.text.primary }]}>Select resident</Text>
-                <TouchableOpacity onPress={() => setPickerOpen(false)}>
+                <TouchableOpacity onPress={() => setPickerOpen(false)} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}>
                   <X size={24} color={theme.text.muted} />
                 </TouchableOpacity>
               </View>
@@ -161,7 +161,7 @@ export function IncidentReportScreen() {
                 {residents.map((r) => {
                   const isSel = selected?.id === r.id;
                   return (
-                    <TouchableOpacity
+                    <TouchableOpacity accessibilityRole="button"
                       key={r.id}
                       style={[styles.residentRow, { borderColor: theme.border.default }]}
                       onPress={() => {

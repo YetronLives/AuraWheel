@@ -110,7 +110,7 @@ export function AdminDashboardScreen() {
       <SafeAreaView style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
+          <TouchableOpacity onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={12}>
             <ArrowLeft size={24} color={theme.text.primary} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: theme.text.primary }]}>
@@ -172,7 +172,7 @@ export function AdminDashboardScreen() {
           {menuItems.map((item, index) => {
             const Icon = item.icon;
             return (
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 key={index}
                 onPress={() => navigation.navigate(item.screen as never)}
               >

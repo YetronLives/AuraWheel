@@ -104,11 +104,11 @@ export function MaintenanceScreen() {
     <GradientBackground>
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
+          <TouchableOpacity onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={12}>
             <ArrowLeft size={24} color={theme.text.primary} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: theme.text.primary }]}>Maintenance</Text>
-          <TouchableOpacity onPress={() => setShowForm(true)}>
+          <TouchableOpacity onPress={() => setShowForm(true)} accessibilityRole="button" accessibilityLabel="New maintenance request" hitSlop={12}>
             <Plus size={24} color={theme.text.accent} />
           </TouchableOpacity>
         </View>
@@ -134,7 +134,7 @@ export function MaintenanceScreen() {
               </Card>
             )}
             {requests.map((r) => (
-              <TouchableOpacity key={r.id} onPress={() => cycleStatus(r)}>
+              <TouchableOpacity accessibilityRole="button" key={r.id} onPress={() => cycleStatus(r)}>
                 <Card variant="default" padding="md" style={styles.card}>
                   <View style={styles.cardHeader}>
                     <View style={[styles.priorityDot, { backgroundColor: priorityColor(r.priority) }]} />
@@ -180,7 +180,7 @@ export function MaintenanceScreen() {
             <View style={[styles.modalContent, { backgroundColor: theme.background.cardSolid }]}>
               <View style={styles.modalHeader}>
                 <Text style={[styles.modalTitle, { color: theme.text.primary }]}>New work order</Text>
-                <TouchableOpacity onPress={() => setShowForm(false)}>
+                <TouchableOpacity onPress={() => setShowForm(false)} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}>
                   <X size={24} color={theme.text.muted} />
                 </TouchableOpacity>
               </View>
@@ -206,7 +206,7 @@ export function MaintenanceScreen() {
                 {PRIORITIES.map((p) => {
                   const active = priority === p.value;
                   return (
-                    <TouchableOpacity
+                    <TouchableOpacity accessibilityRole="button"
                       key={p.value}
                       onPress={() => setPriority(p.value)}
                       style={[

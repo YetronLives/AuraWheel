@@ -239,7 +239,7 @@ export function ClassFormModal({ visible, initial, editing, places, saving, erro
                 {choosingPlace && (
                   <ScrollView style={[styles.placeList, { borderColor: theme.border.default }]} nestedScrollEnabled>
                     {[null, ...places].map((place) => (
-                      <TouchableOpacity
+                      <TouchableOpacity accessibilityRole="button"
                         key={place?.id ?? 'none'}
                         style={[styles.placeOption, { borderBottomColor: theme.border.default }]}
                         onPress={() => {

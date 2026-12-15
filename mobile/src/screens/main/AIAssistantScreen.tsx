@@ -14,7 +14,7 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { ArrowLeft, Send, Mic, Sparkles } from 'lucide-react-native';
+import { ArrowLeft, Send, Sparkles } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { GradientBackground } from '../../components';
@@ -172,7 +172,7 @@ export function AIAssistantScreen() {
       <SafeAreaView style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
+          <TouchableOpacity onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={12}>
             <ArrowLeft size={24} color={theme.text.primary} />
           </TouchableOpacity>
           <View style={styles.headerCenter}>
@@ -231,7 +231,7 @@ export function AIAssistantScreen() {
                 {message.buttons && (
                   <View style={styles.buttonsContainer}>
                     {message.buttons.map((button, index) => (
-                      <TouchableOpacity
+                      <TouchableOpacity accessibilityRole="button"
                         key={index}
                         onPress={() => handleButtonPress(button.action)}
                         style={[styles.actionButton, { backgroundColor: theme.background.card }]}
@@ -266,12 +266,12 @@ export function AIAssistantScreen() {
               multiline
               maxLength={500}
             />
-            <TouchableOpacity style={styles.micButton}>
-              <Mic size={20} color={theme.text.muted} />
-            </TouchableOpacity>
             <TouchableOpacity
               onPress={handleSend}
               disabled={!inputText.trim() || loading}
+              accessibilityRole="button"
+              accessibilityLabel="Send message"
+              accessibilityState={{ disabled: !inputText.trim() || loading }}
               style={[
                 styles.sendButton,
                 { opacity: !inputText.trim() || loading ? 0.5 : 1 },
@@ -370,9 +370,6 @@ const styles = StyleSheet.create({
     fontSize: fontSize.base,
     maxHeight: 100,
     paddingVertical: spacing.sm,
-  },
-  micButton: {
-    padding: spacing.sm,
   },
   sendButton: {},
   sendButtonGradient: {

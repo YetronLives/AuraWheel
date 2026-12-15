@@ -107,7 +107,7 @@ export function AdminAnnouncementsScreen() {
       <SafeAreaView style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
+          <TouchableOpacity onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={12}>
             <ArrowLeft size={24} color={theme.text.primary} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: theme.text.primary }]}>
@@ -151,6 +151,8 @@ export function AdminAnnouncementsScreen() {
               return (
                 <TouchableOpacity
                   key={option.value}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: isSelected }}
                   onPress={() => {
                     setTargetAudience(option.value);
                     if (option.value === 'all') {
@@ -189,7 +191,7 @@ export function AdminAnnouncementsScreen() {
               </Text>
               <View style={styles.selectionButtons}>
                 {campuses.map((campus) => (
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     key={campus.id}
                     onPress={() => {
                       setTargetCampusId(campus.id);
@@ -229,7 +231,7 @@ export function AdminAnnouncementsScreen() {
                   <Text style={[styles.selectionLabel, { color: theme.text.muted }]}>No halls set up yet.</Text>
                 )}
                 {hallChoices.map((hall) => (
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     key={hall.id}
                     onPress={() => setTargetHallId(hall.id)}
                     style={[

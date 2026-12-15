@@ -99,13 +99,13 @@ export function MindfulTapsScreen() {
       <SafeAreaView style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
+          <TouchableOpacity onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={12}>
             <ArrowLeft size={24} color={theme.text.primary} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: theme.text.primary }]}>
             Mindful Taps
           </Text>
-          <TouchableOpacity onPress={handleReset}>
+          <TouchableOpacity onPress={handleReset} accessibilityRole="button" accessibilityLabel="Start over" hitSlop={12}>
             <RotateCcw size={24} color={theme.text.muted} />
           </TouchableOpacity>
         </View>
@@ -132,7 +132,7 @@ export function MindfulTapsScreen() {
               <LinearGradient colors={accentGradient} style={styles.rippleGradient} />
             </Animated.View>
             
-            <TouchableOpacity onPress={handleTap} activeOpacity={0.9}>
+            <TouchableOpacity accessibilityRole="button" onPress={handleTap} activeOpacity={0.9}>
               <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
                 <LinearGradient colors={accentGradient} style={styles.tapCircle}>
                   <Text style={styles.tapText}>TAP</Text>

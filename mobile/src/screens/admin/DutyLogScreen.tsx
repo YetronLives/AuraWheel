@@ -105,7 +105,7 @@ export function DutyLogScreen() {
     <GradientBackground>
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
+          <TouchableOpacity onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={12}>
             <ArrowLeft size={24} color={theme.text.primary} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: theme.text.primary }]}>Duty & Rounds</Text>
@@ -167,7 +167,7 @@ export function DutyLogScreen() {
               <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>
                 {activeShift ? 'This shift’s rounds' : 'Recent rounds'}
               </Text>
-              <TouchableOpacity style={styles.addBtn} onPress={() => setShowRound(true)}>
+              <TouchableOpacity accessibilityRole="button" style={styles.addBtn} onPress={() => setShowRound(true)}>
                 <Plus size={18} color={theme.text.accent} />
                 <Text style={[styles.addBtnText, { color: theme.text.accent }]}>Log round</Text>
               </TouchableOpacity>
@@ -235,7 +235,7 @@ export function DutyLogScreen() {
             <View style={[styles.modalContent, { backgroundColor: theme.background.cardSolid }]}>
               <View style={styles.modalHeader}>
                 <Text style={[styles.modalTitle, { color: theme.text.primary }]}>Log a round</Text>
-                <TouchableOpacity onPress={() => setShowRound(false)}>
+                <TouchableOpacity onPress={() => setShowRound(false)} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}>
                   <X size={24} color={theme.text.muted} />
                 </TouchableOpacity>
               </View>
@@ -261,7 +261,7 @@ export function DutyLogScreen() {
                   const active = roundStatus === s;
                   const activeColor = s === 'concern' ? colors.orange[500] : colors.green[500];
                   return (
-                    <TouchableOpacity
+                    <TouchableOpacity accessibilityRole="button"
                       key={s}
                       onPress={() => setRoundStatus(s)}
                       style={[

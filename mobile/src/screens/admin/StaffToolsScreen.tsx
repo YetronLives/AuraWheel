@@ -107,7 +107,7 @@ export function StaffToolsScreen() {
   const renderItem = (item: ToolItem, index: number) => {
     const Icon = item.icon;
     return (
-      <TouchableOpacity key={index} onPress={() => navigation.navigate(item.screen as any)}>
+      <TouchableOpacity accessibilityRole="button" key={index} onPress={() => navigation.navigate(item.screen as any)}>
         <Card variant="default" padding="md" style={styles.menuCard}>
           <View style={styles.menuContent}>
             <LinearGradient colors={item.gradient} style={styles.menuIcon}>
@@ -129,7 +129,7 @@ export function StaffToolsScreen() {
     <GradientBackground>
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
+          <TouchableOpacity onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={12}>
             <ArrowLeft size={24} color={theme.text.primary} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: theme.text.primary }]}>Staff Tools</Text>

@@ -142,13 +142,13 @@ export function BreathingActivityScreen() {
       <SafeAreaView style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
+          <TouchableOpacity onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={12}>
             <ArrowLeft size={24} color={theme.text.primary} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: theme.text.primary }]}>
             Breathing Exercise
           </Text>
-          <TouchableOpacity onPress={handleReset}>
+          <TouchableOpacity onPress={handleReset} accessibilityRole="button" accessibilityLabel="Start over" hitSlop={12}>
             <RotateCcw size={24} color={theme.text.muted} />
           </TouchableOpacity>
         </View>
