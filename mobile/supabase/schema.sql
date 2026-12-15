@@ -6,8 +6,10 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- Enum types (idempotent: CREATE TYPE has no IF NOT EXISTS, so guard each one)
 DO $$ BEGIN
-  CREATE TYPE user_role AS ENUM ('student', 'admin', 'ra');
+  CREATE TYPE user_role AS ENUM ('student', 'admin', 'ra', 'ca', 'cc');
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+-- For an EXISTING database that already has user_role without ca/cc, do not edit
+-- here; run migrations/0004_add_ca_cc_roles.sql then 0005 instead.
 
 DO $$ BEGIN
   CREATE TYPE campus_type AS ENUM ('Kennesaw', 'Marietta');
@@ -98,8 +100,16 @@ CREATE TABLE IF NOT EXISTS public.class_schedules (
   days TEXT[] NOT NULL,
   start_time TIME NOT NULL,
   end_time TIME NOT NULL,
+  -- place_id links a class to a campus_places row. The foreign key is added
+  -- later (see "class_schedules location FK") because campus_places is defined
+  -- further down in this file.
+  place_id UUID,
+  location_text TEXT,
+  color TEXT,
+  semester TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
+-- For an EXISTING database, these columns are added by migrations/0005.
 
 -- Mood logs table
 CREATE TABLE IF NOT EXISTS public.mood_logs (
@@ -393,11 +403,22 @@ RETURNS INTEGER AS $$
   SELECT COUNT(*)::INTEGER FROM public.group_members WHERE group_id = group_uuid;
 $$ LANGUAGE SQL STABLE;
 
--- Function to check if user is admin or RA
+-- Function to check if the current user is any kind of staff member.
+-- Staff = admin, RA, CA (Community Assistant), or CC (Community Coordinator).
+-- Name kept as is_admin_or_ra() for backward compatibility with existing policies.
 CREATE OR REPLACE FUNCTION is_admin_or_ra()
 RETURNS BOOLEAN AS $$
   SELECT EXISTS (
-    SELECT 1 FROM public.users WHERE id = auth.uid() AND role IN ('admin', 'ra')
+    SELECT 1 FROM public.users WHERE id = auth.uid() AND role IN ('admin', 'ra', 'ca', 'cc')
+  );
+$$ LANGUAGE SQL STABLE SECURITY DEFINER;
+
+-- Function to check if the current user is a supervisor (Community Coordinator
+-- or admin). Used for future supervisor-scoped policies.
+CREATE OR REPLACE FUNCTION is_supervisor()
+RETURNS BOOLEAN AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.users WHERE id = auth.uid() AND role IN ('admin', 'cc')
   );
 $$ LANGUAGE SQL STABLE SECURITY DEFINER;
 
@@ -1061,7 +1082,7 @@ $$ LANGUAGE plpgsql;
 CREATE OR REPLACE FUNCTION public.ensure_ra_referral_code()
 RETURNS TRIGGER AS $$
 BEGIN
-  IF NEW.role IN ('ra', 'admin') AND NEW.ra_referral_code IS NULL THEN
+  IF NEW.role IN ('ra', 'admin', 'ca', 'cc') AND NEW.ra_referral_code IS NULL THEN
     NEW.ra_referral_code := public.generate_ra_referral_code();
   END IF;
   RETURN NEW;
@@ -1088,7 +1109,7 @@ BEGIN
   SELECT * INTO v_ra
   FROM public.users
   WHERE ra_referral_code = upper(btrim(p_code))
-    AND role IN ('ra', 'admin');
+    AND role IN ('ra', 'admin', 'ca', 'cc');
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Invalid referral code';
@@ -1134,6 +1155,14 @@ CREATE TABLE IF NOT EXISTS public.campus_places (
 CREATE INDEX IF NOT EXISTS idx_campus_places_campus ON public.campus_places(campus);
 CREATE INDEX IF NOT EXISTS idx_campus_places_category ON public.campus_places(category);
 
+-- class_schedules location FK: added here (after campus_places exists) so a
+-- class can optionally link to a campus place. Idempotent.
+DO $$ BEGIN
+  ALTER TABLE public.class_schedules
+    ADD CONSTRAINT class_schedules_place_id_fkey
+    FOREIGN KEY (place_id) REFERENCES public.campus_places(id) ON DELETE SET NULL;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
 CREATE TABLE IF NOT EXISTS public.campus_resources (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   school TEXT NOT NULL DEFAULT 'Kennesaw State University',
@@ -1160,12 +1189,46 @@ INSERT INTO public.campus_places (school, campus, name, category, description, a
   ('Kennesaw State University', 'Kennesaw', 'Campus Police (Non-Emergency)', 'safety', 'For non-emergency assistance and escort services.', 'Public Safety Building', 34.039200, -84.579500, '(470) 578-6206', '24/7')
 ON CONFLICT DO NOTHING;
 
+-- Additional Kennesaw campus places (chosen from the official KSU campus map).
+-- NOTE: latitude/longitude are best-effort approximations and should be
+-- fine-tuned (in-app via the RA/admin pin editor or by editing these values).
+INSERT INTO public.campus_places (school, campus, name, category, description, address, latitude, longitude, phone, hours) VALUES
+  ('Kennesaw State University', 'Kennesaw', 'Sturgis Library', 'library', 'Main campus library with study spaces and research support.', 'Sturgis Library', 34.038700, -84.582800, '(470) 578-6202', 'Mon-Thu: 7:30am - 1am'),
+  ('Kennesaw State University', 'Kennesaw', 'Carmichael Student Center', 'other', 'Student hub with dining, lounges, and student services.', 'Carmichael Student Center', 34.038300, -84.583600, NULL, 'Mon-Fri: 7am - 11pm'),
+  ('Kennesaw State University', 'Kennesaw', 'The Commons', 'dining', 'All-you-care-to-eat dining hall.', 'The Commons', 34.035700, -84.580600, NULL, '7am - 9pm Daily'),
+  ('Kennesaw State University', 'Kennesaw', 'University Village', 'residence', 'On-campus residence community.', 'University Village', 34.035000, -84.584000, NULL, NULL)
+ON CONFLICT DO NOTHING;
+
+-- Marietta campus places (chosen from the official KSU Marietta campus map).
+-- NOTE: latitude/longitude are best-effort approximations and should be
+-- fine-tuned (in-app via the RA/admin pin editor or by editing these values).
+INSERT INTO public.campus_places (school, campus, name, category, description, address, latitude, longitude, phone, hours) VALUES
+  ('Kennesaw State University', 'Marietta', 'Counseling Center (Marietta)', 'health', 'Free and confidential counseling services for Marietta students.', 'Joe Mack Wilson Student Center', 33.940150, -84.522150, '(470) 578-6600', 'Mon-Fri: 8am - 5pm'),
+  ('Kennesaw State University', 'Marietta', 'Health Clinic (Marietta)', 'health', 'Primary care and health services on the Marietta campus.', 'Health Clinic, Marietta', 33.937600, -84.520600, '(470) 578-6644', 'Mon-Fri: 9am - 5pm'),
+  ('Kennesaw State University', 'Marietta', 'Recreation and Wellness Center', 'recreation', 'Fitness facilities, group classes, and wellness programs.', 'Recreation and Wellness Center', 33.937200, -84.523800, '(470) 578-6225', '6am - 11pm'),
+  ('Kennesaw State University', 'Marietta', 'Lawrence V. Johnson Library', 'library', 'Marietta campus library with study and research spaces.', 'Lawrence V. Johnson Library', 33.938950, -84.521000, '(470) 578-6202', 'Mon-Thu: 7:30am - 1am'),
+  ('Kennesaw State University', 'Marietta', 'Joe Mack Wilson Student Center', 'other', 'Student hub with services, lounges, and meeting spaces.', 'Joe Mack Wilson Student Center', 33.940150, -84.522150, NULL, 'Mon-Fri: 7am - 11pm'),
+  ('Kennesaw State University', 'Marietta', 'Stingers Dining Hall', 'dining', 'Campus dining hall on the Marietta campus.', 'Stingers Dining Hall', 33.940100, -84.520800, NULL, '7am - 9pm Daily'),
+  ('Kennesaw State University', 'Marietta', 'Campus Police (Marietta)', 'safety', 'Non-emergency assistance and escort services.', 'Public Safety, Marietta', 33.938200, -84.519500, '(470) 578-6206', '24/7'),
+  ('Kennesaw State University', 'Marietta', 'Engineering Technology Center', 'academic', 'Engineering and technology classrooms and labs.', 'Engineering Technology Center (Q)', 33.938600, -84.522500, NULL, NULL),
+  ('Kennesaw State University', 'Marietta', 'Hornet Village', 'residence', 'On-campus residence community.', 'Hornet Village', 33.937000, -84.520500, NULL, NULL)
+ON CONFLICT DO NOTHING;
+
 INSERT INTO public.campus_resources (school, campus, title, category, description, phone, is_emergency) VALUES
   ('Kennesaw State University', 'Kennesaw', 'Counseling Center', 'mental_health', 'Free and confidential counseling services for all students.', '(470) 578-6600', false),
   ('Kennesaw State University', 'Kennesaw', 'Health Services', 'medical', 'Primary care, immunizations, and health education.', '(470) 578-6644', false),
   ('Kennesaw State University', 'Kennesaw', 'Campus Police (Emergency)', 'safety', 'Emergency assistance on campus.', '(470) 578-6666', true),
   ('Kennesaw State University', 'Kennesaw', 'Campus Police (Non-Emergency)', 'safety', 'Non-emergency assistance and escort services.', '(470) 578-6206', false),
   ('Kennesaw State University', 'Kennesaw', 'Emergency Services', 'safety', 'Call 911 for any life-threatening emergency.', '911', true)
+ON CONFLICT DO NOTHING;
+
+-- Marietta campus support resources (mirror of the Kennesaw resource set).
+INSERT INTO public.campus_resources (school, campus, title, category, description, phone, is_emergency) VALUES
+  ('Kennesaw State University', 'Marietta', 'Counseling Center (Marietta)', 'mental_health', 'Free and confidential counseling services for Marietta students.', '(470) 578-6600', false),
+  ('Kennesaw State University', 'Marietta', 'Health Clinic (Marietta)', 'medical', 'Primary care and health services on the Marietta campus.', '(470) 578-6644', false),
+  ('Kennesaw State University', 'Marietta', 'Campus Police (Emergency)', 'safety', 'Emergency assistance on the Marietta campus.', '(470) 578-6666', true),
+  ('Kennesaw State University', 'Marietta', 'Campus Police (Non-Emergency)', 'safety', 'Non-emergency assistance and escort services.', '(470) 578-6206', false),
+  ('Kennesaw State University', 'Marietta', 'Emergency Services', 'safety', 'Call 911 for any life-threatening emergency.', '911', true)
 ON CONFLICT DO NOTHING;
 
 -- ---------------------------------------------------------------------------
@@ -1517,3 +1580,133 @@ DROP POLICY IF EXISTS "Admins can view all yearly summaries" ON public.yearly_mo
 DROP POLICY IF EXISTS "Admins and RAs can view residents yearly summaries" ON public.yearly_mood_summary;
 CREATE POLICY "Admins and RAs can view residents yearly summaries" ON public.yearly_mood_summary
   FOR SELECT USING (is_admin() OR is_ra_for_resident(user_id));
+
+-- =============================================================================
+-- Staff field tools (duty/rounds/maintenance/recognition) -- see migration 0006
+-- =============================================================================
+DO $$ BEGIN
+  CREATE TYPE duty_status AS ENUM ('scheduled', 'active', 'completed', 'missed');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN
+  CREATE TYPE rounds_status AS ENUM ('ok', 'concern');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN
+  CREATE TYPE maintenance_priority AS ENUM ('low', 'medium', 'high', 'urgent');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN
+  CREATE TYPE maintenance_status AS ENUM ('open', 'in_progress', 'resolved', 'cancelled');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN
+  CREATE TYPE recognition_category AS ENUM ('teamwork', 'kindness', 'leadership', 'improvement', 'shoutout');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+CREATE TABLE IF NOT EXISTS public.duty_shifts (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  staff_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  residence_hall_id UUID REFERENCES public.residence_halls(id) ON DELETE SET NULL,
+  title TEXT,
+  scheduled_start TIMESTAMPTZ,
+  scheduled_end TIMESTAMPTZ,
+  started_at TIMESTAMPTZ,
+  ended_at TIMESTAMPTZ,
+  status duty_status NOT NULL DEFAULT 'scheduled',
+  notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_duty_shifts_staff ON public.duty_shifts(staff_id);
+CREATE INDEX IF NOT EXISTS idx_duty_shifts_status ON public.duty_shifts(status);
+
+CREATE TABLE IF NOT EXISTS public.rounds_log (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  duty_shift_id UUID REFERENCES public.duty_shifts(id) ON DELETE SET NULL,
+  staff_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  place_id UUID REFERENCES public.campus_places(id) ON DELETE SET NULL,
+  location_text TEXT,
+  note TEXT,
+  status rounds_status NOT NULL DEFAULT 'ok',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_rounds_log_shift ON public.rounds_log(duty_shift_id);
+CREATE INDEX IF NOT EXISTS idx_rounds_log_staff ON public.rounds_log(staff_id);
+
+CREATE TABLE IF NOT EXISTS public.maintenance_requests (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  reported_by UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  place_id UUID REFERENCES public.campus_places(id) ON DELETE SET NULL,
+  residence_hall_id UUID REFERENCES public.residence_halls(id) ON DELETE SET NULL,
+  title TEXT NOT NULL,
+  description TEXT,
+  location_text TEXT,
+  category TEXT,
+  priority maintenance_priority NOT NULL DEFAULT 'medium',
+  status maintenance_status NOT NULL DEFAULT 'open',
+  resolved_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_maintenance_status ON public.maintenance_requests(status);
+CREATE INDEX IF NOT EXISTS idx_maintenance_reporter ON public.maintenance_requests(reported_by);
+
+CREATE TABLE IF NOT EXISTS public.recognitions (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  from_user UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  to_user UUID REFERENCES public.users(id) ON DELETE SET NULL,
+  to_name TEXT,
+  message TEXT NOT NULL,
+  category recognition_category NOT NULL DEFAULT 'shoutout',
+  is_public BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_recognitions_to ON public.recognitions(to_user);
+CREATE INDEX IF NOT EXISTS idx_recognitions_from ON public.recognitions(from_user);
+
+DROP TRIGGER IF EXISTS update_duty_shifts_updated_at ON public.duty_shifts;
+CREATE TRIGGER update_duty_shifts_updated_at
+  BEFORE UPDATE ON public.duty_shifts
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+DROP TRIGGER IF EXISTS update_maintenance_requests_updated_at ON public.maintenance_requests;
+CREATE TRIGGER update_maintenance_requests_updated_at
+  BEFORE UPDATE ON public.maintenance_requests
+  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+ALTER TABLE public.duty_shifts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.rounds_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.maintenance_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.recognitions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Staff manage own duty shifts" ON public.duty_shifts;
+CREATE POLICY "Staff manage own duty shifts" ON public.duty_shifts
+  FOR ALL USING (auth.uid() = staff_id) WITH CHECK (auth.uid() = staff_id AND is_admin_or_ra());
+DROP POLICY IF EXISTS "Supervisors view duty shifts" ON public.duty_shifts;
+CREATE POLICY "Supervisors view duty shifts" ON public.duty_shifts
+  FOR SELECT USING (auth.uid() = staff_id OR is_supervisor());
+
+DROP POLICY IF EXISTS "Staff manage own rounds" ON public.rounds_log;
+CREATE POLICY "Staff manage own rounds" ON public.rounds_log
+  FOR ALL USING (auth.uid() = staff_id) WITH CHECK (auth.uid() = staff_id AND is_admin_or_ra());
+DROP POLICY IF EXISTS "Supervisors view rounds" ON public.rounds_log;
+CREATE POLICY "Supervisors view rounds" ON public.rounds_log
+  FOR SELECT USING (auth.uid() = staff_id OR is_supervisor());
+
+DROP POLICY IF EXISTS "Staff view maintenance" ON public.maintenance_requests;
+CREATE POLICY "Staff view maintenance" ON public.maintenance_requests
+  FOR SELECT USING (auth.uid() = reported_by OR is_admin_or_ra());
+DROP POLICY IF EXISTS "Staff create maintenance" ON public.maintenance_requests;
+CREATE POLICY "Staff create maintenance" ON public.maintenance_requests
+  FOR INSERT WITH CHECK (auth.uid() = reported_by AND is_admin_or_ra());
+DROP POLICY IF EXISTS "Staff update maintenance" ON public.maintenance_requests;
+CREATE POLICY "Staff update maintenance" ON public.maintenance_requests
+  FOR UPDATE USING (is_admin_or_ra());
+
+DROP POLICY IF EXISTS "View recognitions" ON public.recognitions;
+CREATE POLICY "View recognitions" ON public.recognitions
+  FOR SELECT USING (
+    is_public OR auth.uid() = from_user OR auth.uid() = to_user OR is_admin_or_ra()
+  );
+DROP POLICY IF EXISTS "Staff create recognitions" ON public.recognitions;
+CREATE POLICY "Staff create recognitions" ON public.recognitions
+  FOR INSERT WITH CHECK (auth.uid() = from_user AND is_admin_or_ra());
+DROP POLICY IF EXISTS "Authors manage recognitions" ON public.recognitions;
+CREATE POLICY "Authors manage recognitions" ON public.recognitions
+  FOR DELETE USING (auth.uid() = from_user OR is_admin());
