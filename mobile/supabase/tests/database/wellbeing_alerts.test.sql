@@ -14,8 +14,11 @@ UPDATE public.users SET role = 'ra' WHERE id = 'c0000000-0000-4000-8000-00000000
 UPDATE public.users SET assigned_ra_id = 'c0000000-0000-4000-8000-000000000013'
 WHERE id IN ('c0000000-0000-4000-8000-000000000011', 'c0000000-0000-4000-8000-000000000012');
 
+-- Only this test's residents: seeded databases have alerts of their own.
 CREATE TEMP VIEW alerts AS
-  SELECT resident_id, severity::text, note FROM public.resident_flags WHERE source = 'low_mood';
+  SELECT resident_id, severity::text, note FROM public.resident_flags
+  WHERE source = 'low_mood'
+    AND resident_id IN ('c0000000-0000-4000-8000-000000000011', 'c0000000-0000-4000-8000-000000000012');
 GRANT SELECT ON alerts TO authenticated;
 
 -- Resident one ---------------------------------------------------------------------
@@ -61,7 +64,7 @@ SELECT is((SELECT severity FROM alerts WHERE resident_id = 'c0000000-0000-4000-8
 -- The linked RA sees both alerts.
 SET LOCAL ROLE authenticated;
 SET LOCAL request.jwt.claims = '{"sub": "c0000000-0000-4000-8000-000000000013", "role": "authenticated"}';
-SELECT is((SELECT count(*) FROM public.resident_flags WHERE source = 'low_mood'), 2::bigint, 'the linked RA sees the alerts');
+SELECT is((SELECT count(*) FROM public.resident_flags WHERE source = 'low_mood'), 2::bigint, 'the linked RA sees their residents'' alerts and no others');
 RESET ROLE;
 
 SELECT * FROM finish();
