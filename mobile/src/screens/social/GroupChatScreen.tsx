@@ -71,7 +71,7 @@ const SAMPLE_MESSAGES: (GroupChat & { userName: string })[] = [
 export function GroupChatScreen() {
   const navigation = useNavigation();
   const route = useRoute<GroupChatRouteProp>();
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const darkMode = useAppStore((state) => state.darkMode);
   const { user } = useAuthStore();
   const theme = darkMode ? darkTheme : lightTheme;

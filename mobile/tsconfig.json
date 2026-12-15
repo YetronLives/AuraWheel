@@ -1,7 +1,9 @@
 {
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
-    "strict": true
+    "strict": true,
+    // TypeScript 6 no longer auto-includes node_modules/@types; list what we need.
+    "types": ["jest"]
   },
   "exclude": [
     "node_modules",

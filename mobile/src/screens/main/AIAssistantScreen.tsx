@@ -33,7 +33,7 @@ import { AIMessage } from '../../types';
 
 export function AIAssistantScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const darkMode = useAppStore((state) => state.darkMode);
   const { moodLogs, currentWellness } = useAppStore();
   const { user } = useAuthStore();

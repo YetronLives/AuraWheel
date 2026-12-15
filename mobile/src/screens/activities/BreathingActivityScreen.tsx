@@ -48,7 +48,7 @@ export function BreathingActivityScreen() {
   const opacityAnim = useRef(new Animated.Value(0.6)).current;
 
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    let interval: ReturnType<typeof setInterval>;
 
     if (isActive) {
       interval = setInterval(() => {
