@@ -42,9 +42,9 @@ import { CampusEvent, EventRSVP, RsvpStatus } from '../../types';
 export function EventsScreen() {
   const navigation = useNavigation();
   const darkMode = useAppStore((state) => state.darkMode);
-  const { user, hasAdminAccess } = useAuthStore();
+  const { user, isStaffView } = useAuthStore();
   const theme = darkMode ? darkTheme : lightTheme;
-  const canCreate = hasAdminAccess();
+  const canCreate = isStaffView();
 
   const [events, setEvents] = useState<CampusEvent[]>([]);
   const [rsvps, setRsvps] = useState<Record<string, RsvpStatus>>({});

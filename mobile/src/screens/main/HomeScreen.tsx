@@ -21,6 +21,7 @@ import {
   AlertTriangle,
   Activity,
   ShieldCheck,
+  ClipboardCheck,
 } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
@@ -51,9 +52,9 @@ export function HomeScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const darkMode = useAppStore((state) => state.darkMode);
   const { currentWellness, moodLogs } = useAppStore();
-  const { user, hasAdminAccess } = useAuthStore();
+  const { user, isStaffView } = useAuthStore();
   const theme = darkMode ? darkTheme : lightTheme;
-  const isStaff = hasAdminAccess();
+  const isStaff = isStaffView();
 
   const [schoolInfo, setSchoolInfo] = useState<SchoolInfo | null>(null);
   const [events, setEvents] = useState<CampusEvent[]>([]);
@@ -268,6 +269,22 @@ export function HomeScreen() {
 
       {/* Shortcuts */}
       <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>Quick actions</Text>
+      <TouchableOpacity onPress={() => navigation.navigate('StaffTools')}>
+        <Card variant="default" padding="md" style={styles.raCard}>
+          <View style={styles.raRow}>
+            <View style={[styles.raIcon, { backgroundColor: theme.background.card }]}>
+              <ClipboardCheck size={20} color={theme.text.accent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.raTitle, { color: theme.text.primary }]}>Staff Tools</Text>
+              <Text style={[styles.raDescription, { color: theme.text.secondary }]}>
+                Duty rounds, concerns, work orders, recognition
+              </Text>
+            </View>
+            <ChevronRight size={20} color={theme.text.muted} />
+          </View>
+        </Card>
+      </TouchableOpacity>
       <TouchableOpacity onPress={() => navigation.navigate('RAMonitor')}>
         <Card variant="default" padding="md" style={styles.raCard}>
           <View style={styles.raRow}>

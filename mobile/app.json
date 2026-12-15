@@ -25,7 +25,12 @@
         "backgroundColor": "#f9a8d4"
       },
       "package": "com.ksu.aurawheel",
-      "versionCode": 1
+      "versionCode": 1,
+      "config": {
+        "googleMaps": {
+          "apiKey": "REPLACE_WITH_GOOGLE_MAPS_ANDROID_API_KEY"
+        }
+      }
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -45,7 +50,15 @@
           "photosPermission": "AuraWheel needs access to your photos so you can add a poster image to campus events."
         }
       ],
-      "@react-native-community/datetimepicker"
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "AuraWheel uses your location to show where you are on the campus map and help you find nearby resources."
+        }
+      ],
+      "@react-native-community/datetimepicker",
+      "expo-font",
+      "expo-status-bar"
     ],
     "extra": {
       "eas": {

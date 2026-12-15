@@ -10,11 +10,12 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Music, FileText, MapPin, Users, Play, ExternalLink } from 'lucide-react-native';
+import { Music, FileText, MapPin, Users, Play, ExternalLink, Calendar, Clock, ChevronRight } from 'lucide-react-native';
 
 import { GradientBackground, Card } from '../../components';
 import { useAppStore, useAuthStore } from '../../store';
 import { fetchCampusPlaces } from '../../services/residenceLife';
+import { fetchClassSchedule } from '../../services/schedule';
 import { CampusPlace } from '../../types';
 import { 
   fontSize, 
@@ -24,18 +25,30 @@ import {
   lightTheme, 
   darkTheme,
   colors,
+  DAYS_OF_WEEK,
 } from '../../constants';
 import { RootStackParamList } from '../../navigation/AppNavigator';
 
-type Tab = 'sounds' | 'articles' | 'campus' | 'community';
+type Tab = 'schedule' | 'campus' | 'community' | 'sounds' | 'articles';
+
+const TODAY = DAYS_OF_WEEK[(new Date().getDay() + 6) % 7];
+
+const formatTime = (hhmm: string) => {
+  const [h, m] = (hhmm || '').split(':').map((n) => parseInt(n, 10));
+  const d = new Date();
+  d.setHours(h || 0, m || 0, 0, 0);
+  return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+};
 
 export function ResourcesScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const darkMode = useAppStore((state) => state.darkMode);
+  const classSchedule = useAppStore((state) => state.classSchedule);
+  const setClassSchedule = useAppStore((state) => state.setClassSchedule);
   const { user } = useAuthStore();
   const theme = darkMode ? darkTheme : lightTheme;
   
-  const [activeTab, setActiveTab] = useState<Tab>('sounds');
+  const [activeTab, setActiveTab] = useState<Tab>('schedule');
   const [campusPlaces, setCampusPlaces] = useState<CampusPlace[]>([]);
 
   useEffect(() => {
@@ -44,11 +57,23 @@ export function ResourcesScreen() {
       .catch((err) => console.error('Error loading campus places:', err));
   }, [user?.campus]);
 
+  useEffect(() => {
+    if (!user) return;
+    fetchClassSchedule(user.id)
+      .then(setClassSchedule)
+      .catch((err) => console.error('Error loading schedule:', err));
+  }, [user?.id]);
+
+  const todayClasses = classSchedule
+    .filter((c) => c.days?.includes(TODAY))
+    .sort((a, b) => a.start_time.localeCompare(b.start_time));
+
   const tabs: { id: Tab; label: string; icon: typeof Music }[] = [
-    { id: 'sounds', label: 'Sounds', icon: Music },
-    { id: 'articles', label: 'Articles', icon: FileText },
+    { id: 'schedule', label: 'Schedule', icon: Calendar },
     { id: 'campus', label: 'Campus', icon: MapPin },
     { id: 'community', label: 'Community', icon: Users },
+    { id: 'sounds', label: 'Sounds', icon: Music },
+    { id: 'articles', label: 'Articles', icon: FileText },
   ];
 
   const sounds = [
@@ -74,6 +99,63 @@ export function ResourcesScreen() {
 
   const renderContent = () => {
     switch (activeTab) {
+      case 'schedule':
+        return (
+          <View style={styles.listContainer}>
+            <TouchableOpacity onPress={() => navigation.navigate('Schedule')}>
+              <Card variant="gradient" padding="lg" style={styles.mapCard}>
+                <Calendar size={32} color={colors.white} />
+                <Text style={styles.mapTitle}>My Class Schedule</Text>
+                <Text style={styles.mapSubtitle}>Add your classes, times, and locations</Text>
+              </Card>
+            </TouchableOpacity>
+
+            <Text style={[styles.resourceName, { color: theme.text.purple }]}>
+              Today ({TODAY})
+            </Text>
+            {todayClasses.length === 0 ? (
+              <Card variant="default" padding="lg" style={styles.listCard}>
+                <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>
+                  No classes today. Tap above to manage your schedule.
+                </Text>
+              </Card>
+            ) : (
+              todayClasses.map((cls) => (
+                <Card key={cls.id} variant="default" padding="md" style={styles.listCard}>
+                  <View style={styles.scheduleRow}>
+                    <View
+                      style={[
+                        styles.scheduleStripe,
+                        { backgroundColor: cls.color || colors.purple[400] },
+                      ]}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.resourceName, { color: theme.text.primary }]}>
+                        {cls.name}
+                      </Text>
+                      <View style={styles.scheduleMeta}>
+                        <Clock size={14} color={theme.text.accent} />
+                        <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>
+                          {formatTime(cls.start_time)} - {formatTime(cls.end_time)}
+                        </Text>
+                      </View>
+                      {!!cls.location_text && (
+                        <View style={styles.scheduleMeta}>
+                          <MapPin size={14} color={theme.text.accent} />
+                          <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>
+                            {cls.location_text}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    <ChevronRight size={18} color={theme.text.muted} />
+                  </View>
+                </Card>
+              ))
+            )}
+          </View>
+        );
+
       case 'sounds':
         return (
           <View style={styles.gridContainer}>
@@ -342,6 +424,23 @@ const styles = StyleSheet.create({
   activityText: {
     fontSize: fontSize.xs,
     fontWeight: fontWeight.medium,
+  },
+  scheduleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  scheduleStripe: {
+    width: 5,
+    alignSelf: 'stretch',
+    borderRadius: 3,
+    minHeight: 40,
+  },
+  scheduleMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginTop: 2,
   },
 });
 

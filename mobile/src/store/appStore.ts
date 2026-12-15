@@ -48,6 +48,7 @@ interface AppState {
   classSchedule: ClassSchedule[];
   setClassSchedule: (schedule: ClassSchedule[]) => void;
   addClass: (classItem: ClassSchedule) => void;
+  updateClass: (classId: string, updates: Partial<ClassSchedule>) => void;
   removeClass: (classId: string) => void;
   
   // Groups
@@ -127,6 +128,11 @@ export const useAppStore = create<AppState>()(
       setClassSchedule: (classSchedule) => set({ classSchedule }),
       addClass: (classItem) => set((state) => ({
         classSchedule: [...state.classSchedule, classItem]
+      })),
+      updateClass: (classId, updates) => set((state) => ({
+        classSchedule: state.classSchedule.map((c) =>
+          c.id === classId ? { ...c, ...updates } : c
+        )
       })),
       removeClass: (classId) => set((state) => ({
         classSchedule: state.classSchedule.filter((c) => c.id !== classId)

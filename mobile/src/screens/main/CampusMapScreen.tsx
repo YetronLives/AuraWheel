@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -8,147 +8,440 @@ import {
   Linking,
   Alert,
   ActivityIndicator,
+  Platform,
+  Modal,
+  TextInput,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { ArrowLeft, MapPin, Clock, Phone } from 'lucide-react-native';
+import MapView, { Marker, Callout, LongPressEvent } from 'react-native-maps';
+import * as Location from 'expo-location';
+import { ArrowLeft, MapPin, Clock, Phone, Navigation, Plus, X } from 'lucide-react-native';
 
 import { GradientBackground, Card } from '../../components';
 import { useAppStore, useAuthStore } from '../../store';
-import { fetchCampusPlaces } from '../../services/residenceLife';
-import { CampusPlace } from '../../types';
-import { 
-  fontSize, 
-  fontWeight, 
-  spacing, 
+import { fetchCampusPlaces, createCampusPlace } from '../../services/residenceLife';
+import { CampusPlace, Campus, PlaceCategory } from '../../types';
+import {
+  fontSize,
+  fontWeight,
+  spacing,
   borderRadius,
-  lightTheme, 
+  lightTheme,
   darkTheme,
   colors,
+  CAMPUS_REGIONS,
+  PLACE_CATEGORY_META,
+  PLACE_CATEGORIES,
 } from '../../constants';
+
+const CAMPUSES: Campus[] = ['Marietta', 'Kennesaw'];
+
+interface PlaceForm {
+  name: string;
+  category: PlaceCategory;
+  description: string;
+  address: string;
+  phone: string;
+  hours: string;
+}
+
+const emptyForm: PlaceForm = {
+  name: '',
+  category: 'other',
+  description: '',
+  address: '',
+  phone: '',
+  hours: '',
+};
 
 export function CampusMapScreen() {
   const navigation = useNavigation();
   const darkMode = useAppStore((state) => state.darkMode);
-  const { user } = useAuthStore();
+  const { user, isStaffView } = useAuthStore();
   const theme = darkMode ? darkTheme : lightTheme;
+  const canEdit = isStaffView();
 
+  const mapRef = useRef<MapView>(null);
+
+  const [campus, setCampus] = useState<Campus>(user?.campus ?? 'Marietta');
   const [places, setPlaces] = useState<CampusPlace[]>([]);
   const [loading, setLoading] = useState(true);
+  const [activeCategories, setActiveCategories] = useState<Set<PlaceCategory>>(
+    () => new Set(PLACE_CATEGORIES)
+  );
+  const [locationGranted, setLocationGranted] = useState(false);
 
-  useEffect(() => {
-    fetchCampusPlaces(user?.campus)
+  // Add-pin flow (RA/admin only)
+  const [addMode, setAddMode] = useState(false);
+  const [draftCoord, setDraftCoord] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [form, setForm] = useState<PlaceForm>(emptyForm);
+  const [submitting, setSubmitting] = useState(false);
+
+  const loadPlaces = React.useCallback(() => {
+    setLoading(true);
+    fetchCampusPlaces(campus)
       .then(setPlaces)
       .catch((err) => console.error('Error loading campus places:', err))
       .finally(() => setLoading(false));
-  }, [user?.campus]);
+  }, [campus]);
 
-  // Handle phone call
+  useEffect(() => {
+    loadPlaces();
+  }, [loadPlaces]);
+
+  // Re-center the map whenever the campus changes.
+  useEffect(() => {
+    mapRef.current?.animateToRegion(CAMPUS_REGIONS[campus], 500);
+  }, [campus]);
+
+  // Request location permission once for the "you are here" dot.
+  useEffect(() => {
+    (async () => {
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        setLocationGranted(status === 'granted');
+      } catch (err) {
+        console.error('Location permission error:', err);
+      }
+    })();
+  }, []);
+
+  const toggleCategory = (category: PlaceCategory) => {
+    setActiveCategories((prev) => {
+      const next = new Set(prev);
+      if (next.has(category)) next.delete(category);
+      else next.add(category);
+      return next;
+    });
+  };
+
+  const visiblePlaces = useMemo(
+    () => places.filter((p) => activeCategories.has(p.category)),
+    [places, activeCategories]
+  );
+
+  const mappablePlaces = useMemo(
+    () => visiblePlaces.filter((p) => p.latitude != null && p.longitude != null),
+    [visiblePlaces]
+  );
+
   const handlePhoneCall = async (phoneNumber: string) => {
-    // Clean the phone number - remove parentheses, spaces, and dashes
     const cleanedNumber = phoneNumber.replace(/[^\d+]/g, '');
     const phoneUrl = `tel:${cleanedNumber}`;
-
     try {
       const supported = await Linking.canOpenURL(phoneUrl);
-      if (supported) {
-        await Linking.openURL(phoneUrl);
-      } else {
-        Alert.alert('Unable to Make Call', 'Your device does not support phone calls.');
-      }
+      if (supported) await Linking.openURL(phoneUrl);
+      else Alert.alert('Unable to Make Call', 'Your device does not support phone calls.');
     } catch (error) {
       console.error('Error making phone call:', error);
       Alert.alert('Error', 'Could not initiate the phone call.');
     }
   };
 
+  const openDirections = async (place: CampusPlace) => {
+    if (place.latitude == null || place.longitude == null) return;
+    const dest = `${place.latitude},${place.longitude}`;
+    // Try the native maps app first, then fall back to the universal Google
+    // Maps web URL (which always opens, e.g. in Safari on the iOS Simulator
+    // where the Apple Maps app is not installed).
+    const candidates =
+      Platform.OS === 'ios'
+        ? [
+            `http://maps.apple.com/?daddr=${dest}`,
+            `https://www.google.com/maps/dir/?api=1&destination=${dest}`,
+          ]
+        : [
+            `google.navigation:q=${dest}`,
+            `https://www.google.com/maps/dir/?api=1&destination=${dest}`,
+          ];
+
+    for (const url of candidates) {
+      try {
+        await Linking.openURL(url);
+        return;
+      } catch {
+        // Try the next candidate.
+      }
+    }
+    Alert.alert('Error', 'Could not open directions.');
+  };
+
+  const handleSelectCampus = (next: Campus) => {
+    if (next === campus) return;
+    // Leaving add mode when switching campuses avoids placing a pin on the
+    // wrong campus.
+    setAddMode(false);
+    setCampus(next);
+  };
+
+  const startAddMode = () => {
+    setAddMode(true);
+    Alert.alert(
+      'Add a location',
+      'Tap or long-press anywhere on the map to drop a pin for the new location.'
+    );
+  };
+
+  const handleMapPress = (coordinate: { latitude: number; longitude: number }) => {
+    if (!addMode) return;
+    setDraftCoord(coordinate);
+    setForm({ ...emptyForm });
+    setAddMode(false);
+  };
+
+  const submitNewPlace = async () => {
+    if (!form.name.trim() || !draftCoord) return;
+    setSubmitting(true);
+    try {
+      await createCampusPlace({
+        name: form.name.trim(),
+        category: form.category,
+        description: form.description.trim() || undefined,
+        address: form.address.trim() || undefined,
+        phone: form.phone.trim() || undefined,
+        hours: form.hours.trim() || undefined,
+        latitude: draftCoord.latitude,
+        longitude: draftCoord.longitude,
+        campus,
+        school: user?.school,
+        is_active: true,
+      });
+      setDraftCoord(null);
+      setForm(emptyForm);
+      loadPlaces();
+      Alert.alert('Location added', 'The new location is now on the map.');
+    } catch (err: any) {
+      Alert.alert('Could not add location', err?.message ?? 'Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const cancelDraft = () => {
+    setDraftCoord(null);
+    setForm(emptyForm);
+  };
+
   return (
     <GradientBackground>
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['top']}>
         {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity onPress={() => navigation.goBack()}>
             <ArrowLeft size={24} color={theme.text.primary} />
           </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: theme.text.primary }]}>
-            Campus Resources
-          </Text>
+          <Text style={[styles.headerTitle, { color: theme.text.primary }]}>Campus Map</Text>
           <View style={{ width: 24 }} />
         </View>
 
+        {/* Campus switcher */}
+        <View style={[styles.segment, { backgroundColor: theme.background.card }]}>
+          {CAMPUSES.map((c) => {
+            const active = c === campus;
+            return (
+              <TouchableOpacity
+                key={c}
+                style={[
+                  styles.segmentItem,
+                  active && { backgroundColor: theme.text.accent },
+                ]}
+                onPress={() => handleSelectCampus(c)}
+              >
+                <Text
+                  style={[
+                    styles.segmentText,
+                    { color: active ? colors.white : theme.text.secondary },
+                  ]}
+                >
+                  {c}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {/* Category filters */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.chipScroll}
+          contentContainerStyle={styles.chipContainer}
+        >
+          {PLACE_CATEGORIES.map((category) => {
+            const meta = PLACE_CATEGORY_META[category];
+            const Icon = meta.icon;
+            const active = activeCategories.has(category);
+            return (
+              <TouchableOpacity
+                key={category}
+                onPress={() => toggleCategory(category)}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: active ? meta.color : theme.background.card,
+                    borderColor: meta.color,
+                  },
+                ]}
+              >
+                <Icon size={14} color={active ? colors.white : meta.color} />
+                <Text
+                  style={[
+                    styles.chipText,
+                    { color: active ? colors.white : theme.text.secondary },
+                  ]}
+                >
+                  {meta.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
+        {/* Map */}
+        <View style={styles.mapContainer}>
+          <MapView
+            ref={mapRef}
+            style={StyleSheet.absoluteFill}
+            initialRegion={CAMPUS_REGIONS[campus]}
+            showsUserLocation={locationGranted}
+            showsMyLocationButton={locationGranted}
+            onPress={(e) => handleMapPress(e.nativeEvent.coordinate)}
+            onLongPress={(e: LongPressEvent) => handleMapPress(e.nativeEvent.coordinate)}
+          >
+            {mappablePlaces.map((place) => {
+              const meta = PLACE_CATEGORY_META[place.category];
+              return (
+                <Marker
+                  key={place.id}
+                  coordinate={{ latitude: place.latitude!, longitude: place.longitude! }}
+                  pinColor={meta.color}
+                  onCalloutPress={() => openDirections(place)}
+                >
+                  <Callout tooltip={false}>
+                    <View style={styles.callout}>
+                      <Text style={styles.calloutTitle}>{place.name}</Text>
+                      <Text style={styles.calloutCategory}>{meta.label}</Text>
+                      {!!place.hours && <Text style={styles.calloutMeta}>{place.hours}</Text>}
+                      <Text style={styles.calloutAction}>Tap for directions</Text>
+                    </View>
+                  </Callout>
+                </Marker>
+              );
+            })}
+
+            {/* Draft pin being placed */}
+            {draftCoord && (
+              <Marker coordinate={draftCoord} pinColor={colors.purple[600]} />
+            )}
+          </MapView>
+
+          {/* Add-mode banner */}
+          {addMode && (
+            <View style={[styles.addBanner, { backgroundColor: theme.text.accent }]}>
+              <Text style={styles.addBannerText}>Tap the map to place the new location</Text>
+              <TouchableOpacity onPress={() => setAddMode(false)}>
+                <X size={18} color={colors.white} />
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {/* Add-location FAB (RA/admin only) */}
+          {canEdit && !addMode && !draftCoord && (
+            <TouchableOpacity
+              style={[styles.fab, { backgroundColor: theme.text.accent }]}
+              onPress={startAddMode}
+              activeOpacity={0.85}
+            >
+              <Plus size={24} color={colors.white} />
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {/* List of places */}
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {/* Map Placeholder */}
-          <Card variant="gradient" padding="lg" style={styles.mapPlaceholder}>
-            <MapPin size={48} color={colors.white} />
-            <Text style={styles.mapText}>
-              {places.length} places on campus
-            </Text>
-            <Text style={styles.mapSubtext}>
-              Find resources and buildings near you
-            </Text>
-          </Card>
-
-          {/* Resources List */}
           <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>
-            Campus Places
+            {campus} Campus Places
           </Text>
 
           {loading && (
             <ActivityIndicator color={theme.text.accent} style={{ marginVertical: spacing.lg }} />
           )}
 
-          {!loading && places.length === 0 && (
+          {!loading && visiblePlaces.length === 0 && (
             <Text style={[styles.detailText, { color: theme.text.secondary }]}>
-              No places available yet.
+              No places match the selected filters.
             </Text>
           )}
 
-          {places.map((place) => (
-            <Card key={place.id} variant="default" padding="lg" style={styles.resourceCard}>
-              <Text style={[styles.resourceName, { color: theme.text.primary }]}>
-                {place.name}
-              </Text>
-              {!!place.description && (
-                <Text style={[styles.resourceDescription, { color: theme.text.secondary }]}>
-                  {place.description}
-                </Text>
-              )}
-
-              <View style={styles.resourceDetails}>
-                {!!place.address && (
-                  <View style={styles.detailRow}>
-                    <MapPin size={16} color={theme.text.accent} />
-                    <Text style={[styles.detailText, { color: theme.text.secondary }]}>
-                      {place.address}
-                    </Text>
+          {visiblePlaces.map((place) => {
+            const meta = PLACE_CATEGORY_META[place.category];
+            const Icon = meta.icon;
+            const hasCoord = place.latitude != null && place.longitude != null;
+            return (
+              <Card key={place.id} variant="default" padding="lg" style={styles.resourceCard}>
+                <View style={styles.resourceHeader}>
+                  <View style={[styles.resourceIcon, { backgroundColor: meta.color }]}>
+                    <Icon size={18} color={colors.white} />
                   </View>
+                  <Text style={[styles.resourceName, { color: theme.text.primary }]}>
+                    {place.name}
+                  </Text>
+                </View>
+                {!!place.description && (
+                  <Text style={[styles.resourceDescription, { color: theme.text.secondary }]}>
+                    {place.description}
+                  </Text>
                 )}
-                {!!place.hours && (
-                  <View style={styles.detailRow}>
-                    <Clock size={16} color={theme.text.accent} />
-                    <Text style={[styles.detailText, { color: theme.text.secondary }]}>
-                      {place.hours}
-                    </Text>
-                  </View>
-                )}
-                {!!place.phone && (
-                  <TouchableOpacity
-                    onPress={() => handlePhoneCall(place.phone!)}
-                    style={styles.detailRow}
-                    activeOpacity={0.7}
-                  >
-                    <Phone size={16} color={theme.text.accent} />
-                    <Text style={[styles.detailText, styles.phoneText, { color: theme.text.accent }]}>
-                      {place.phone}
-                    </Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            </Card>
-          ))}
+                <View style={styles.resourceDetails}>
+                  {!!place.address && (
+                    <View style={styles.detailRow}>
+                      <MapPin size={16} color={theme.text.accent} />
+                      <Text style={[styles.detailText, { color: theme.text.secondary }]}>
+                        {place.address}
+                      </Text>
+                    </View>
+                  )}
+                  {!!place.hours && (
+                    <View style={styles.detailRow}>
+                      <Clock size={16} color={theme.text.accent} />
+                      <Text style={[styles.detailText, { color: theme.text.secondary }]}>
+                        {place.hours}
+                      </Text>
+                    </View>
+                  )}
+                  {!!place.phone && (
+                    <TouchableOpacity
+                      onPress={() => handlePhoneCall(place.phone!)}
+                      style={styles.detailRow}
+                      activeOpacity={0.7}
+                    >
+                      <Phone size={16} color={theme.text.accent} />
+                      <Text style={[styles.detailText, styles.linkText, { color: theme.text.accent }]}>
+                        {place.phone}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                  {hasCoord && (
+                    <TouchableOpacity
+                      onPress={() => openDirections(place)}
+                      style={styles.detailRow}
+                      activeOpacity={0.7}
+                    >
+                      <Navigation size={16} color={theme.text.accent} />
+                      <Text style={[styles.detailText, styles.linkText, { color: theme.text.accent }]}>
+                        Get directions
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </Card>
+            );
+          })}
 
           {/* Emergency Note */}
           <Card variant="default" padding="md" style={styles.emergencyCard}>
@@ -156,13 +449,9 @@ export function CampusMapScreen() {
               In case of emergency
             </Text>
             <View style={styles.emergencyContent}>
-              <Text style={[styles.emergencyText, { color: theme.text.secondary }]}>
-                Call{' '}
-              </Text>
+              <Text style={[styles.emergencyText, { color: theme.text.secondary }]}>Call </Text>
               <TouchableOpacity onPress={() => handlePhoneCall('911')}>
-                <Text style={[styles.emergencyPhone, { color: colors.red[500] }]}>
-                  911
-                </Text>
+                <Text style={[styles.emergencyPhone, { color: colors.red[500] }]}>911</Text>
               </TouchableOpacity>
               <Text style={[styles.emergencyText, { color: theme.text.secondary }]}>
                 {' '}or Campus Police:{' '}
@@ -175,6 +464,125 @@ export function CampusMapScreen() {
             </View>
           </Card>
         </ScrollView>
+
+        {/* New place form */}
+        <Modal
+          visible={draftCoord !== null}
+          transparent
+          animationType="slide"
+          onRequestClose={cancelDraft}
+        >
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            style={styles.modalOverlay}
+          >
+            <View style={[styles.modalCard, { backgroundColor: theme.background.primary }]}>
+              <View style={styles.modalHeader}>
+                <Text style={[styles.modalTitle, { color: theme.text.primary }]}>New location</Text>
+                <TouchableOpacity onPress={cancelDraft}>
+                  <X size={24} color={theme.text.secondary} />
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView showsVerticalScrollIndicator={false}>
+                <Text style={[styles.fieldLabel, { color: theme.text.secondary }]}>Name *</Text>
+                <TextInput
+                  value={form.name}
+                  onChangeText={(t) => setForm((f) => ({ ...f, name: t }))}
+                  placeholder="e.g. Wellness Hub"
+                  placeholderTextColor={theme.text.muted}
+                  style={[styles.input, { backgroundColor: theme.background.card, color: theme.text.primary, borderColor: theme.border.default }]}
+                />
+
+                <Text style={[styles.fieldLabel, { color: theme.text.secondary }]}>Category</Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.chipContainer}
+                >
+                  {PLACE_CATEGORIES.map((category) => {
+                    const meta = PLACE_CATEGORY_META[category];
+                    const Icon = meta.icon;
+                    const active = form.category === category;
+                    return (
+                      <TouchableOpacity
+                        key={category}
+                        onPress={() => setForm((f) => ({ ...f, category }))}
+                        style={[
+                          styles.chip,
+                          {
+                            backgroundColor: active ? meta.color : theme.background.card,
+                            borderColor: meta.color,
+                          },
+                        ]}
+                      >
+                        <Icon size={14} color={active ? colors.white : meta.color} />
+                        <Text
+                          style={[
+                            styles.chipText,
+                            { color: active ? colors.white : theme.text.secondary },
+                          ]}
+                        >
+                          {meta.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+
+                <Text style={[styles.fieldLabel, { color: theme.text.secondary }]}>Description</Text>
+                <TextInput
+                  value={form.description}
+                  onChangeText={(t) => setForm((f) => ({ ...f, description: t }))}
+                  placeholder="What is this place?"
+                  placeholderTextColor={theme.text.muted}
+                  multiline
+                  style={[styles.input, styles.inputMultiline, { backgroundColor: theme.background.card, color: theme.text.primary, borderColor: theme.border.default }]}
+                />
+
+                <Text style={[styles.fieldLabel, { color: theme.text.secondary }]}>Address</Text>
+                <TextInput
+                  value={form.address}
+                  onChangeText={(t) => setForm((f) => ({ ...f, address: t }))}
+                  placeholder="Building / room"
+                  placeholderTextColor={theme.text.muted}
+                  style={[styles.input, { backgroundColor: theme.background.card, color: theme.text.primary, borderColor: theme.border.default }]}
+                />
+
+                <Text style={[styles.fieldLabel, { color: theme.text.secondary }]}>Phone</Text>
+                <TextInput
+                  value={form.phone}
+                  onChangeText={(t) => setForm((f) => ({ ...f, phone: t }))}
+                  placeholder="(470) 578-0000"
+                  placeholderTextColor={theme.text.muted}
+                  keyboardType="phone-pad"
+                  style={[styles.input, { backgroundColor: theme.background.card, color: theme.text.primary, borderColor: theme.border.default }]}
+                />
+
+                <Text style={[styles.fieldLabel, { color: theme.text.secondary }]}>Hours</Text>
+                <TextInput
+                  value={form.hours}
+                  onChangeText={(t) => setForm((f) => ({ ...f, hours: t }))}
+                  placeholder="Mon-Fri: 8am - 5pm"
+                  placeholderTextColor={theme.text.muted}
+                  style={[styles.input, { backgroundColor: theme.background.card, color: theme.text.primary, borderColor: theme.border.default }]}
+                />
+
+                <TouchableOpacity
+                  style={[styles.submitBtn, { opacity: form.name.trim() && !submitting ? 1 : 0.6 }]}
+                  onPress={submitNewPlace}
+                  disabled={!form.name.trim() || submitting}
+                >
+                  {submitting ? (
+                    <ActivityIndicator color={colors.white} />
+                  ) : (
+                    <Text style={styles.submitText}>Add location</Text>
+                  )}
+                </TouchableOpacity>
+              </ScrollView>
+            </View>
+          </KeyboardAvoidingView>
+        </Modal>
       </SafeAreaView>
     </GradientBackground>
   );
@@ -188,32 +596,121 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: spacing.xl,
+    paddingHorizontal: spacing.xl,
     paddingBottom: spacing.md,
   },
   headerTitle: {
     fontSize: fontSize.lg,
     fontWeight: fontWeight.semibold,
   },
-  scrollContent: {
-    padding: spacing.xl,
-    paddingTop: 0,
-    paddingBottom: 100,
+  segment: {
+    flexDirection: 'row',
+    marginHorizontal: spacing.xl,
+    borderRadius: borderRadius.pill,
+    padding: 4,
+    marginBottom: spacing.md,
   },
-  mapPlaceholder: {
+  segmentItem: {
+    flex: 1,
+    paddingVertical: spacing.sm,
     alignItems: 'center',
-    marginBottom: spacing.xl,
+    borderRadius: borderRadius.pill,
   },
-  mapText: {
-    color: colors.white,
-    fontSize: fontSize.lg,
-    fontWeight: fontWeight.semibold,
-    marginTop: spacing.md,
-  },
-  mapSubtext: {
-    color: 'rgba(255, 255, 255, 0.8)',
+  segmentText: {
     fontSize: fontSize.sm,
+    fontWeight: fontWeight.semibold,
+  },
+  chipScroll: {
+    flexGrow: 0,
+    marginBottom: spacing.sm,
+  },
+  chipContainer: {
+    flexDirection: 'row',
+    paddingHorizontal: spacing.xl,
+    gap: spacing.sm,
+    alignItems: 'center',
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.md,
+    borderRadius: borderRadius.pill,
+    borderWidth: 1,
+  },
+  chipText: {
+    fontSize: fontSize.xs,
+    fontWeight: fontWeight.medium,
+  },
+  mapContainer: {
+    height: 320,
+    marginHorizontal: spacing.xl,
+    borderRadius: borderRadius.card,
+    overflow: 'hidden',
+    marginBottom: spacing.md,
+  },
+  addBanner: {
+    position: 'absolute',
+    top: spacing.md,
+    left: spacing.md,
+    right: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: borderRadius.button,
+  },
+  addBannerText: {
+    color: colors.white,
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.medium,
+    flex: 1,
+  },
+  fab: {
+    position: 'absolute',
+    bottom: spacing.md,
+    right: spacing.md,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: colors.black,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 4,
+  },
+  callout: {
+    minWidth: 160,
+    padding: spacing.xs,
+  },
+  calloutTitle: {
+    fontSize: fontSize.base,
+    fontWeight: fontWeight.semibold,
+    color: colors.gray[700],
+  },
+  calloutCategory: {
+    fontSize: fontSize.xs,
+    color: colors.gray[500],
+    marginTop: 2,
+  },
+  calloutMeta: {
+    fontSize: fontSize.xs,
+    color: colors.gray[600],
+    marginTop: 2,
+  },
+  calloutAction: {
+    fontSize: fontSize.xs,
+    color: colors.purple[600],
+    fontWeight: fontWeight.medium,
     marginTop: spacing.xs,
+  },
+  scrollContent: {
+    paddingHorizontal: spacing.xl,
+    paddingBottom: 100,
   },
   sectionTitle: {
     fontSize: fontSize.lg,
@@ -223,10 +720,23 @@ const styles = StyleSheet.create({
   resourceCard: {
     marginBottom: spacing.md,
   },
+  resourceHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginBottom: spacing.xs,
+  },
+  resourceIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   resourceName: {
     fontSize: fontSize.md,
     fontWeight: fontWeight.semibold,
-    marginBottom: spacing.xs,
+    flex: 1,
   },
   resourceDescription: {
     fontSize: fontSize.sm,
@@ -244,7 +754,7 @@ const styles = StyleSheet.create({
   detailText: {
     fontSize: fontSize.sm,
   },
-  phoneText: {
+  linkText: {
     textDecorationLine: 'underline',
     fontWeight: fontWeight.medium,
   },
@@ -270,6 +780,57 @@ const styles = StyleSheet.create({
     fontSize: fontSize.sm,
     fontWeight: fontWeight.bold,
     textDecorationLine: 'underline',
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+  },
+  modalCard: {
+    borderTopLeftRadius: borderRadius.xl,
+    borderTopRightRadius: borderRadius.xl,
+    padding: spacing.xl,
+    paddingBottom: spacing.xxxl,
+    maxHeight: '85%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.md,
+  },
+  modalTitle: {
+    fontSize: fontSize.lg,
+    fontWeight: fontWeight.bold,
+  },
+  fieldLabel: {
+    fontSize: fontSize.sm,
+    fontWeight: fontWeight.medium,
+    marginTop: spacing.md,
+    marginBottom: spacing.xs,
+  },
+  input: {
+    borderWidth: 1,
+    borderRadius: borderRadius.button,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    fontSize: fontSize.base,
+  },
+  inputMultiline: {
+    minHeight: 72,
+    textAlignVertical: 'top',
+  },
+  submitBtn: {
+    backgroundColor: colors.purple[500],
+    borderRadius: borderRadius.button,
+    paddingVertical: spacing.lg,
+    alignItems: 'center',
+    marginTop: spacing.xl,
+  },
+  submitText: {
+    color: colors.white,
+    fontSize: fontSize.base,
+    fontWeight: fontWeight.semibold,
   },
 });
 

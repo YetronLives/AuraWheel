@@ -59,6 +59,20 @@ export async function fetchCampusPlaces(campus?: Campus): Promise<CampusPlace[]>
   return (data as CampusPlace[]) ?? [];
 }
 
+// Creates a new campus place (custom map pin). RLS restricts inserts to
+// admins/RAs, so this will fail for regular students by design.
+export async function createCampusPlace(
+  place: Partial<CampusPlace> & { name: string }
+): Promise<CampusPlace> {
+  const { data, error } = await supabase
+    .from('campus_places')
+    .insert(place)
+    .select()
+    .single();
+  if (error) throw error;
+  return data as CampusPlace;
+}
+
 // ---------------------------------------------------------------------------
 // Announcements feed (RLS scopes visibility by audience)
 // ---------------------------------------------------------------------------

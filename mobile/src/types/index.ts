@@ -32,7 +32,7 @@ export type Screen =
   | 'admin-insights';
 
 // User Types
-export type UserRole = 'student' | 'admin' | 'ra';
+export type UserRole = 'student' | 'admin' | 'ra' | 'ca' | 'cc';
 
 export type Campus = 'Kennesaw' | 'Marietta';
 
@@ -72,6 +72,10 @@ export interface ClassSchedule {
   days: string[];
   start_time: string;
   end_time: string;
+  place_id?: string;
+  location_text?: string;
+  color?: string;
+  semester?: string;
 }
 
 // Task Types (Focus Sort)
@@ -363,6 +367,76 @@ export interface UserPushToken {
   push_token: string;
   platform?: string;
   updated_at: string;
+}
+
+// Staff field tools (duty / rounds / maintenance / recognition)
+export type DutyStatus = 'scheduled' | 'active' | 'completed' | 'missed';
+
+export interface DutyShift {
+  id: string;
+  staff_id: string;
+  residence_hall_id?: string;
+  title?: string;
+  scheduled_start?: string;
+  scheduled_end?: string;
+  started_at?: string;
+  ended_at?: string;
+  status: DutyStatus;
+  notes?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export type RoundsStatus = 'ok' | 'concern';
+
+export interface RoundsEntry {
+  id: string;
+  duty_shift_id?: string;
+  staff_id: string;
+  place_id?: string;
+  location_text?: string;
+  note?: string;
+  status: RoundsStatus;
+  created_at: string;
+}
+
+export type MaintenancePriority = 'low' | 'medium' | 'high' | 'urgent';
+
+export type MaintenanceStatus = 'open' | 'in_progress' | 'resolved' | 'cancelled';
+
+export interface MaintenanceRequest {
+  id: string;
+  reported_by: string;
+  place_id?: string;
+  residence_hall_id?: string;
+  title: string;
+  description?: string;
+  location_text?: string;
+  category?: string;
+  priority: MaintenancePriority;
+  status: MaintenanceStatus;
+  resolved_at?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export type RecognitionCategory =
+  | 'teamwork'
+  | 'kindness'
+  | 'leadership'
+  | 'improvement'
+  | 'shoutout';
+
+export interface Recognition {
+  id: string;
+  from_user: string;
+  to_user?: string;
+  to_name?: string;
+  message: string;
+  category: RecognitionCategory;
+  is_public: boolean;
+  created_at: string;
+  from?: User;
 }
 
 // Announcement Types

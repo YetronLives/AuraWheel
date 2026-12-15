@@ -35,6 +35,7 @@ import {
   KeyRound,
   Copy,
   Share2,
+  Eye,
   X,
 } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -61,10 +62,23 @@ export function ProfileScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const darkMode = useAppStore((state) => state.darkMode);
   const toggleDarkMode = useAppStore((state) => state.toggleDarkMode);
-  const { user, preferences, logout, hasAdminAccess, setUser } = useAuthStore();
+  const {
+    user,
+    preferences,
+    logout,
+    hasAdminAccess,
+    isStaffView,
+    viewAsStudent,
+    toggleViewAsStudent,
+    roleLabel,
+    setUser,
+  } = useAuthStore();
   const theme = darkMode ? darkTheme : lightTheme;
   const accentGradient = darkMode ? gradients.dark.accent : gradients.light.accent;
-  const isStaff = hasAdminAccess();
+  // Whether this account actually has staff permissions (independent of preview).
+  const isStaffAccount = hasAdminAccess();
+  // Whether staff UI should currently be shown (false while previewing as a student).
+  const isStaff = isStaffView();
   const isLinkedToRA = !!user?.assigned_ra_id;
 
   const [codeModal, setCodeModal] = useState<CodeModalMode | null>(null);
@@ -208,6 +222,14 @@ export function ProfileScreen() {
               {user?.email}
             </Text>
             <View style={styles.badges}>
+              {isStaffAccount && (
+                <View style={[styles.badge, { backgroundColor: theme.background.card }]}>
+                  <ShieldCheck size={14} color={theme.text.accent} />
+                  <Text style={[styles.badgeText, { color: theme.text.secondary }]}>
+                    {roleLabel()}
+                  </Text>
+                </View>
+              )}
               {user?.school && (
                 <View style={[styles.badge, { backgroundColor: theme.background.card }]}>
                   <GraduationCap size={14} color={theme.text.accent} />
@@ -311,6 +333,35 @@ export function ProfileScreen() {
               />
             </View>
           </Card>
+
+          {/* View as student (RA / Admin only) */}
+          {isStaffAccount && (
+            <Card variant="default" padding="md" style={styles.settingCard}>
+              <View style={styles.settingRow}>
+                <View style={styles.settingInfo}>
+                  <View style={[styles.settingIcon, { backgroundColor: theme.background.card }]}>
+                    <Eye size={20} color={theme.text.accent} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.settingTitle, { color: theme.text.primary }]}>
+                      View as student
+                    </Text>
+                    <Text style={[styles.settingDescription, { color: theme.text.secondary }]}>
+                      {viewAsStudent
+                        ? 'Previewing the app as a student. Turn off to return to staff view.'
+                        : 'See the app the way your residents do'}
+                    </Text>
+                  </View>
+                </View>
+                <Switch
+                  value={viewAsStudent}
+                  onValueChange={toggleViewAsStudent}
+                  trackColor={{ false: theme.border.default, true: colors.purple[400] }}
+                  thumbColor={viewAsStudent ? colors.purple[500] : colors.gray[300]}
+                />
+              </View>
+            </Card>
+          )}
 
           {/* Settings */}
           <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>

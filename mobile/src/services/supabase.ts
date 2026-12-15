@@ -25,7 +25,7 @@ export type Database = {
           id: string;
           email: string;
           name: string;
-          role: 'student' | 'admin' | 'ra';
+          role: 'student' | 'admin' | 'ra' | 'ca' | 'cc';
           school: string;
           campus: 'Kennesaw' | 'Marietta' | null;
           residence_hall: string | null;
@@ -63,6 +63,10 @@ export type Database = {
           days: string[];
           start_time: string;
           end_time: string;
+          place_id: string | null;
+          location_text: string | null;
+          color: string | null;
+          semester: string | null;
         };
         Insert: Omit<Database['public']['Tables']['class_schedules']['Row'], 'id'>;
         Update: Partial<Database['public']['Tables']['class_schedules']['Insert']>;
@@ -195,7 +199,7 @@ export type Database = {
           code: string;
           residence_hall_id: string | null;
           floor: number | null;
-          role: 'student' | 'admin' | 'ra';
+          role: 'student' | 'admin' | 'ra' | 'ca' | 'cc';
           created_by: string | null;
           used_by: string | null;
           expires_at: string | null;
@@ -313,6 +317,71 @@ export type Database = {
         };
         Insert: Database['public']['Tables']['user_push_tokens']['Row'];
         Update: Partial<Database['public']['Tables']['user_push_tokens']['Insert']>;
+      };
+      duty_shifts: {
+        Row: {
+          id: string;
+          staff_id: string;
+          residence_hall_id: string | null;
+          title: string | null;
+          scheduled_start: string | null;
+          scheduled_end: string | null;
+          started_at: string | null;
+          ended_at: string | null;
+          status: 'scheduled' | 'active' | 'completed' | 'missed';
+          notes: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: Omit<Database['public']['Tables']['duty_shifts']['Row'], 'id' | 'created_at' | 'updated_at'>;
+        Update: Partial<Database['public']['Tables']['duty_shifts']['Insert']>;
+      };
+      rounds_log: {
+        Row: {
+          id: string;
+          duty_shift_id: string | null;
+          staff_id: string;
+          place_id: string | null;
+          location_text: string | null;
+          note: string | null;
+          status: 'ok' | 'concern';
+          created_at: string;
+        };
+        Insert: Omit<Database['public']['Tables']['rounds_log']['Row'], 'id' | 'created_at'>;
+        Update: Partial<Database['public']['Tables']['rounds_log']['Insert']>;
+      };
+      maintenance_requests: {
+        Row: {
+          id: string;
+          reported_by: string;
+          place_id: string | null;
+          residence_hall_id: string | null;
+          title: string;
+          description: string | null;
+          location_text: string | null;
+          category: string | null;
+          priority: 'low' | 'medium' | 'high' | 'urgent';
+          status: 'open' | 'in_progress' | 'resolved' | 'cancelled';
+          resolved_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: Omit<Database['public']['Tables']['maintenance_requests']['Row'], 'id' | 'created_at' | 'updated_at'>;
+        Update: Partial<Database['public']['Tables']['maintenance_requests']['Insert']>;
+      };
+      recognitions: {
+        Row: {
+          id: string;
+          from_user: string;
+          to_user: string | null;
+          to_name: string | null;
+          message: string;
+          category: 'teamwork' | 'kindness' | 'leadership' | 'improvement' | 'shoutout';
+          is_public: boolean;
+          created_at: string;
+        };
+        Insert: Omit<Database['public']['Tables']['recognitions']['Row'], 'id' | 'created_at'>;
+        Update: Partial<Database['public']['Tables']['recognitions']['Insert']>;
       };
     };
   };

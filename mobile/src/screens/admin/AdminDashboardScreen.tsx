@@ -9,7 +9,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { ArrowLeft, BarChart3, Users, Megaphone, Brain, TrendingUp, ShieldCheck, Calendar, Activity } from 'lucide-react-native';
+import { ArrowLeft, BarChart3, Users, Megaphone, Brain, TrendingUp, ShieldCheck, Calendar, Activity, ClipboardCheck } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { GradientBackground, Card } from '../../components';
@@ -52,6 +52,13 @@ export function AdminDashboardScreen() {
 
   // Available to both RAs and admins.
   const sharedItems: MenuItem[] = [
+    {
+      title: 'Staff Tools',
+      description: 'Duty rounds, concerns, work orders, recognition',
+      icon: ClipboardCheck,
+      screen: 'StaffTools',
+      gradient: gradients.wellness.focus.light,
+    },
     {
       title: 'My Community Stats',
       description: 'Insights for your linked residents',

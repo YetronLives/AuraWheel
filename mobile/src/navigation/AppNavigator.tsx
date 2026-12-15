@@ -12,6 +12,7 @@ import MainTabNavigator from './MainTabNavigator';
 import ProfileScreen from '../screens/main/ProfileScreen';
 import AIAssistantScreen from '../screens/main/AIAssistantScreen';
 import CampusMapScreen from '../screens/main/CampusMapScreen';
+import ScheduleScreen from '../screens/main/ScheduleScreen';
 import BreathingActivityScreen from '../screens/activities/BreathingActivityScreen';
 import SoothingColorsScreen from '../screens/activities/SoothingColorsScreen';
 import FocusSortScreen from '../screens/activities/FocusSortScreen';
@@ -33,6 +34,11 @@ import AdminGroupsScreen from '../screens/admin/AdminGroupsScreen';
 import AdminAnnouncementsScreen from '../screens/admin/AdminAnnouncementsScreen';
 import RAMonitorScreen from '../screens/admin/RAMonitorScreen';
 import RAStatsScreen from '../screens/admin/RAStatsScreen';
+import StaffToolsScreen from '../screens/admin/StaffToolsScreen';
+import DutyLogScreen from '../screens/admin/DutyLogScreen';
+import IncidentReportScreen from '../screens/admin/IncidentReportScreen';
+import MaintenanceScreen from '../screens/admin/MaintenanceScreen';
+import RecognitionScreen from '../screens/admin/RecognitionScreen';
 
 export type RootStackParamList = {
   Auth: undefined;
@@ -41,6 +47,7 @@ export type RootStackParamList = {
   Profile: undefined;
   AIAssistant: undefined;
   CampusMap: undefined;
+  Schedule: undefined;
   BreathingActivity: undefined;
   SoothingColors: undefined;
   FocusSort: undefined;
@@ -60,6 +67,11 @@ export type RootStackParamList = {
   AdminAnnouncements: undefined;
   RAMonitor: undefined;
   RAStats: undefined;
+  StaffTools: undefined;
+  DutyLog: undefined;
+  IncidentReport: undefined;
+  Maintenance: undefined;
+  Recognition: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -87,6 +99,7 @@ export function AppNavigator() {
           <Stack.Screen name="Profile" component={ProfileScreen} />
           <Stack.Screen name="AIAssistant" component={AIAssistantScreen} />
           <Stack.Screen name="CampusMap" component={CampusMapScreen} />
+          <Stack.Screen name="Schedule" component={ScheduleScreen} />
           <Stack.Screen name="BreathingActivity" component={BreathingActivityScreen} />
           <Stack.Screen name="SoothingColors" component={SoothingColorsScreen} />
           <Stack.Screen name="FocusSort" component={FocusSortScreen} />
@@ -109,6 +122,11 @@ export function AppNavigator() {
               <Stack.Screen name="AdminAnnouncements" component={AdminAnnouncementsScreen} />
               <Stack.Screen name="RAMonitor" component={RAMonitorScreen} />
               <Stack.Screen name="RAStats" component={RAStatsScreen} />
+              <Stack.Screen name="StaffTools" component={StaffToolsScreen} />
+              <Stack.Screen name="DutyLog" component={DutyLogScreen} />
+              <Stack.Screen name="IncidentReport" component={IncidentReportScreen} />
+              <Stack.Screen name="Maintenance" component={MaintenanceScreen} />
+              <Stack.Screen name="Recognition" component={RecognitionScreen} />
             </>
           )}
 
