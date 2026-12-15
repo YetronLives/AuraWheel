@@ -1,4 +1,4 @@
-// AuraWheel Color Palette
+// Campaura Color Palette
 // Matches the existing Tailwind design
 
 export const colors = {

@@ -1,16 +1,16 @@
-# AuraWheel Mobile App
+# Campaura Mobile App
 
-A mental wellness app for college students, built with React Native and Expo.
+Campaura (formerly AuraWheel) is a campus residence app: residents join their school and hall, connect with their RA, and get community groups, events, announcements, a campus map, their class schedule, and campus resources. Built with React Native and Expo.
 
 ## Features
 
-- **Emotion Tracking**: Interactive emotion wheel for logging feelings
-- **AI Assistant**: GPT-4o mini powered wellness support
-- **Wellness Insights**: Track and visualize wellness metrics
-- **Study Buddies**: Connect with fellow students
-- **Unwind Activities**: Breathing exercises, color meditation, mindful taps
-- **Campus Resources**: Access to mental health resources
-- **Admin Dashboard**: For RAs and administrators
+- **Community**: Hall announcements, events with RSVPs, groups and group chat
+- **RA connection**: Residents link to their RA, CA, or CC with a referral code
+- **Campus map**: Campus places, directions, and staff-added locations
+- **Class schedule**: Weekly schedule with map-linked class locations
+- **Campus resources**: Help lines and offices for the resident's campus
+- **Wellbeing**: Mood check-ins, calming activities, and an AI assistant
+- **Staff tools**: Resident monitor, community stats, duty and rounds, concern reports, maintenance, recognition
 
 ## Tech Stack
 

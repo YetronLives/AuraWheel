@@ -1,4 +1,4 @@
--- AuraWheel Database Schema
+-- Campaura Database Schema
 -- Run this in your Supabase SQL editor to set up the database
 
 -- Enable UUID extension

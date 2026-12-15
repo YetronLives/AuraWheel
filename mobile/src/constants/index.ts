@@ -18,7 +18,7 @@ export * from './colors';
 export * from './theme';
 
 // App Constants
-export const APP_NAME = 'AuraWheel';
+export const APP_NAME = 'Campaura';
 export const APP_VERSION = '1.0.0';
 
 // ---------------------------------------------------------------------------

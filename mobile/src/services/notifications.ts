@@ -57,7 +57,7 @@ export class NotificationService {
       // Configure Android channel
       if (Platform.OS === 'android') {
         await Notifications.setNotificationChannelAsync('default', {
-          name: 'AuraWheel Notifications',
+          name: 'Campaura Notifications',
           importance: Notifications.AndroidImportance.MAX,
           vibrationPattern: [0, 250, 250, 250],
           lightColor: '#a855f7',

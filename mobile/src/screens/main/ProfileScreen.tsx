@@ -53,6 +53,7 @@ import {
   darkTheme,
   colors,
   gradients,
+  APP_NAME,
 } from '../../constants';
 import { RootStackParamList } from '../../navigation/AppNavigator';
 
@@ -125,7 +126,7 @@ export function ProfileScreen() {
   const handleShareCode = async () => {
     if (!user?.ra_referral_code) return;
     await Share.share({
-      message: `Connect with me on AuraWheel using my RA code: ${user.ra_referral_code}`,
+      message: `Connect with me on ${APP_NAME} using my ${roleLabel()} code: ${user.ra_referral_code}`,
     });
   };
 

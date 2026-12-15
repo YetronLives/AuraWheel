@@ -1,9 +1,9 @@
-# AuraWheel Staff Dashboard — Build Spec (Web)
+# Campaura Staff Dashboard — Build Spec (Web)
 
-> Handoff document for the agent/team building the **AuraWheel Staff Dashboard** as a
+> Handoff document for the agent/team building the **Campaura Staff Dashboard** as a
 > **separate web repository**. The dashboard is the supervisory + analytics surface for
 > residence-life staff (RA / CA / CC / admin). It shares the existing Supabase backend
-> with the AuraWheel mobile app — it does **not** get its own database.
+> with the Campaura mobile app — it does **not** get its own database.
 >
 > Mobile field tools (duty log, incident quick-report, maintenance, recognition) are being
 > built into the mobile app and are **out of scope** for this repo, except where the
@@ -13,7 +13,7 @@
 
 ## 1. Product context
 
-AuraWheel is a student wellness + residence-life platform. The **mobile app** (React Native / Expo)
+Campaura (formerly AuraWheel) is a residence-life platform with lighter student wellbeing features. The **mobile app** (React Native / Expo)
 is what students and front-line staff use day to day. This **web dashboard** is for the work that is
 data-heavy, supervisory, or administrative and is painful on a phone:
 
@@ -24,7 +24,7 @@ data-heavy, supervisory, or administrative and is painful on a phone:
 - Program/event approvals and budget tracking
 - Wellness pulse-survey creation and the at-risk triage queue
 
-It must be **multi-tenant by school** from day one — AuraWheel is sold to housing
+It must be **multi-tenant by school** from day one — Campaura is sold to housing
 organizations, so every query is scoped to a school (and usually a campus). Do **not** hardcode
 Kennesaw State; treat `school` + `campus` as tenant dimensions.
 

@@ -1,5 +1,5 @@
 /**
- * Utility functions for AuraWheel
+ * Utility functions for Campaura
  */
 
 /**

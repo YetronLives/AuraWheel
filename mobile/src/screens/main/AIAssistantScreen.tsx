@@ -43,7 +43,7 @@ export function AIAssistantScreen() {
   const [messages, setMessages] = useState<AIMessage[]>([
     {
       id: '1',
-      text: "Hi! I'm your AuraWheel AI assistant. I'm here to help you understand your emotions and support your wellness journey. How are you feeling today?",
+      text: "Hi! I'm the Campaura assistant. I can help with campus life, finding resources, or just talking through how you're feeling. What's on your mind?",
       sender: 'ai',
       timestamp: new Date().toISOString(),
     },

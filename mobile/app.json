@@ -1,7 +1,8 @@
 {
   "expo": {
-    "name": "AuraWheel",
-    "slug": "aurawheel",
+    "name": "Campaura",
+    "slug": "campaura",
+    "scheme": "campaura",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -16,7 +17,7 @@
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.ksu.aurawheel",
+      "bundleIdentifier": "com.campaura.app",
       "buildNumber": "1"
     },
     "android": {
@@ -24,7 +25,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#f9a8d4"
       },
-      "package": "com.ksu.aurawheel",
+      "package": "com.campaura.app",
       "versionCode": 1,
       "config": {
         "googleMaps": {
@@ -47,13 +48,13 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "AuraWheel needs access to your photos so you can add a poster image to campus events."
+          "photosPermission": "Campaura needs access to your photos so you can add a poster image to campus events."
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "AuraWheel uses your location to show where you are on the campus map and help you find nearby resources."
+          "locationWhenInUsePermission": "Campaura uses your location to show where you are on the campus map and help you find nearby resources."
         }
       ],
       "@react-native-community/datetimepicker",

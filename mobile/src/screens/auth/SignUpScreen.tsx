@@ -25,6 +25,7 @@ import {
   darkTheme,
   gradients,
   colors,
+  APP_NAME,
 } from '../../constants';
 import { AuthStackParamList } from '../../navigation/AuthNavigator';
 
@@ -136,7 +137,7 @@ export function SignUpScreen({ navigation }: SignUpScreenProps) {
                 end={{ x: 1, y: 0 }}
                 style={styles.titleGradientContainer}
               >
-                <Text style={styles.title}>AuraWheel</Text>
+                <Text style={styles.title}>{APP_NAME}</Text>
               </LinearGradient>
             </View>
 
