@@ -1,5 +1,8 @@
 -- =============================================================================
--- Campaura migration 0011: RA wellbeing alerts follow what the resident logged
+-- Campaura migration 0011: wellbeing alert and account deletion fixes
+--
+-- 1. RA alerts follow what the resident logged (below)
+-- 2. Accounts with check-ins can be deleted (see the end of the file)
 --
 -- The check-in slider records how strongly someone feels the emotion they
 -- picked, not how good their mood is. The old trigger flagged any check-in at
@@ -65,3 +68,31 @@ END;
 $$;
 
 REVOKE EXECUTE ON FUNCTION public.handle_low_mood_flag() FROM PUBLIC, anon, authenticated;
+
+-- -----------------------------------------------------------------------------
+-- Account deletion with check-ins
+--
+-- Deleting a user cascades to their mood_logs. The summary trigger from 0010
+-- then tried to rebuild summaries for a user who no longer exists, the foreign
+-- key failed, and the whole account deletion rolled back. Skip the rebuild when
+-- the owner is gone (their summaries are removed by the same cascade).
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.refresh_mood_summaries()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  IF TG_OP IN ('UPDATE', 'DELETE')
+     AND EXISTS (SELECT 1 FROM public.users WHERE id = OLD.user_id) THEN
+    PERFORM public.refresh_mood_summaries_for(OLD.user_id, DATE(COALESCE(OLD.logged_at, OLD.created_at)));
+  END IF;
+  IF TG_OP IN ('INSERT', 'UPDATE') THEN
+    PERFORM public.refresh_mood_summaries_for(NEW.user_id, DATE(COALESCE(NEW.logged_at, NEW.created_at)));
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.refresh_mood_summaries() FROM PUBLIC, anon, authenticated;
