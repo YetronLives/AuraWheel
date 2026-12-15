@@ -26,12 +26,7 @@
         "backgroundColor": "#f9a8d4"
       },
       "package": "com.campaura.app",
-      "versionCode": 1,
-      "config": {
-        "googleMaps": {
-          "apiKey": "REPLACE_WITH_GOOGLE_MAPS_ANDROID_API_KEY"
-        }
-      }
+      "versionCode": 1
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -41,7 +36,7 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/icon.png",
+          "icon": "./assets/notification-icon.png",
           "color": "#a855f7"
         }
       ],
@@ -61,12 +56,6 @@
       "expo-font",
       "expo-status-bar",
       "@sentry/react-native"
-    ],
-    "extra": {
-      "eas": {
-        "projectId": "your-project-id"
-      }
-    },
-    "owner": "your-expo-username"
+    ]
   }
 }

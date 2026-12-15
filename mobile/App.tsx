@@ -5,7 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { QueryClientProvider } from '@tanstack/react-query';
 
-import { AppNavigator } from './src/navigation';
+import { AppNavigator, linking } from './src/navigation';
 import { ErrorBoundary, OfflineBanner } from './src/components';
 import { useAppStore } from './src/store';
 import { queryClient } from './src/api/queryClient';
@@ -20,7 +20,7 @@ function Root() {
   useAuthBootstrap();
 
   return (
-    <NavigationContainer>
+    <NavigationContainer linking={linking}>
       <StatusBar style={darkMode ? 'light' : 'dark'} />
       <AppNavigator />
       <OfflineBanner />
