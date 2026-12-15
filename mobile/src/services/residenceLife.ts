@@ -29,10 +29,18 @@ export async function fetchResidenceHalls(campus?: Campus): Promise<ResidenceHal
 // ---------------------------------------------------------------------------
 // RA verification
 // ---------------------------------------------------------------------------
+type RedeemResult = { ok: true; user: User } | { ok: false; error: string };
+
+function unwrapRedeem(data: unknown): User {
+  const result = data as RedeemResult;
+  if (!result.ok) throw new Error(result.error);
+  return result.user;
+}
+
 export async function redeemRACode(code: string): Promise<User> {
   const { data, error } = await supabase.rpc('redeem_ra_code', { p_code: code.trim() });
   if (error) throw error;
-  return data as User;
+  return unwrapRedeem(data);
 }
 
 // Resident enters an RA's personal referral code to link themselves to that RA.
@@ -41,7 +49,7 @@ export async function redeemResidentReferral(code: string): Promise<User> {
     p_code: code.trim().toUpperCase(),
   });
   if (error) throw error;
-  return data as User;
+  return unwrapRedeem(data);
 }
 
 // ---------------------------------------------------------------------------
