@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Bell, CalendarDays, Heart, Megaphone } from 'lucide-react-native';
 
-import { Card } from '../../components';
+import { Card, Toggle } from '../../components';
 import { useUserId } from '../../store';
 import { useSavePreferences } from '../../api/profile';
 import { registerPushToken } from '../../api/push';
@@ -78,7 +78,7 @@ export function NotificationPermissionScreen({ navigation }: OnboardingScreenPro
               <Text style={[styles.rowLabel, { color: theme.text.primary }]}>{label}</Text>
               <Text style={[styles.rowHint, { color: theme.text.secondary }]}>{hint}</Text>
             </View>
-            <Switch value={value} onValueChange={set} accessibilityLabel={label} />
+            <Toggle value={value} onValueChange={set} accessibilityLabel={label} />
           </View>
         ))}
       </Card>

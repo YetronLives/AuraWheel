@@ -7,7 +7,6 @@ import {
   ScrollView,
   Share,
   StyleSheet,
-  Switch,
   Text,
   TouchableOpacity,
   View,
@@ -38,7 +37,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 
-import { Button, Card, GradientBackground, Input, SchoolBadge, ScreenHeader } from '../../components';
+import { Button, Card, GradientBackground, Input, SchoolBadge, ScreenHeader, Toggle } from '../../components';
 import { useAppStore } from '../../store';
 import {
   useCurrentUser,
@@ -158,13 +157,7 @@ export function ProfileScreen({ navigation }: RootScreenProps<'Profile'>) {
         <Text style={[styles.settingTitle, { color: theme.text.primary }]}>{title}</Text>
         <Text style={[styles.settingDescription, { color: theme.text.secondary }]}>{description}</Text>
       </View>
-      <Switch
-        value={value}
-        onValueChange={onChange}
-        trackColor={{ false: theme.border.default, true: theme.nav.active }}
-        thumbColor={value ? theme.button.primary : colors.gray[300]}
-        accessibilityLabel={title}
-      />
+      <Toggle value={value} onValueChange={onChange} accessibilityLabel={title} />
     </View>
   );
 
@@ -438,7 +431,7 @@ function ResidenceModal({ visible, onClose }: { visible: boolean; onClose: () =>
                     accessibilityRole="radio"
                     accessibilityState={{ selected }}
                   >
-                    <Text style={[styles.pillText, { color: selected ? colors.white : theme.text.primary }]}>
+                    <Text style={[styles.pillText, { color: selected ? theme.text.onAccent : theme.text.primary }]}>
                       {label}
                       {campus ? ` (${campus})` : ''}
                     </Text>

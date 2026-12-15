@@ -7,6 +7,7 @@ export { ErrorBoundary } from './ErrorBoundary';
 export { OfflineBanner } from './OfflineBanner';
 export { ScreenHeader } from './ScreenHeader';
 export { SchoolBadge, SchoolWatermark, schoolInitials } from './SchoolBadge';
+export { Toggle } from './Toggle';
 export {
   ClassFormModal,
   CLASS_COLORS,

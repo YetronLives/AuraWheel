@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Bell, Brain, Eye, Target } from 'lucide-react-native';
 
-import { Button, Card, GradientBackground, ScreenHeader, StateView } from '../../components';
+import { Button, Card, GradientBackground, ScreenHeader, StateView, Toggle } from '../../components';
 import { usePreferences, useSavePreferences } from '../../api/profile';
 import { errorMessage } from '../../api/errors';
 import { cancelReminders, requestNotificationPermission, scheduleMoodReminders } from '../../lib/notifications';
@@ -101,12 +101,7 @@ export function WellbeingSettingsScreen({ navigation }: RootScreenProps<'Wellbei
         <Text style={[styles.toggleTitle, { color: theme.text.primary }]}>{title}</Text>
         <Text style={[styles.toggleDescription, { color: theme.text.secondary }]}>{description}</Text>
       </View>
-      <Switch
-        value={value}
-        onValueChange={onChange}
-        trackColor={{ false: theme.border.default, true: theme.text.accent }}
-        accessibilityLabel={title}
-      />
+      <Toggle value={value} onValueChange={onChange} accessibilityLabel={title} />
     </View>
   );
 

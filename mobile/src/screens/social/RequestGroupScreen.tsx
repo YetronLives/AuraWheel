@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { Check } from 'lucide-react-native';
 
-import { Button, Card, GradientBackground, Input, ScreenHeader } from '../../components';
+import { Button, Card, GradientBackground, Input, ScreenHeader, Toggle } from '../../components';
 import { useCreateGroup } from '../../api/groups';
 import { useCurrentUser, useRoles } from '../../api/profile';
 import { errorMessage } from '../../api/errors';
@@ -149,7 +149,7 @@ export function RequestGroupScreen() {
                     <Text style={[styles.label, { color: theme.text.primary }]}>Official group</Text>
                     <Text style={[styles.hint, { color: theme.text.muted }]}>Shown first, with an Official badge</Text>
                   </View>
-                  <Switch value={isOfficial} onValueChange={setIsOfficial} accessibilityLabel="Official group" />
+                  <Toggle value={isOfficial} onValueChange={setIsOfficial} accessibilityLabel="Official group" />
                 </View>
               )}
             </Card>
