@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Campaura team brief</title>
+  <style>
+    :root {
+      --ink: #1c1430;
+      --muted: #5c5270;
+      --paper: #f7f3fb;
+      --card: #ffffff;
+      --accent: #7c3aed;
+      --accent-deep: #5b21b6;
+      --line: #e6ddf2;
+      --gold: #c9a227;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      font-family: "Avenir Next", "Segoe UI", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(1200px 600px at 10% -10%, #f3e8ff 0%, transparent 55%),
+        radial-gradient(900px 500px at 110% 10%, #dbeafe 0%, transparent 50%),
+        var(--paper);
+    }
+
+    .deck { height: 100%; position: relative; overflow: hidden; }
+    .slide {
+      position: absolute;
+      inset: 0;
+      padding: 64px 8vw 108px;
+      display: none;
+      flex-direction: column;
+      justify-content: flex-start;
+      overflow: auto;
+    }
+    .slide.active { display: flex; }
+
+    .kicker {
+      margin: 0 0 14px;
+      color: var(--accent);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    h1, h2 { margin: 0; letter-spacing: -0.03em; line-height: 1.05; }
+    h1 { font-size: clamp(48px, 7vw, 84px); max-width: 14ch; }
+    h2 { font-size: clamp(34px, 4.6vw, 58px); max-width: 18ch; }
+    .lede {
+      margin: 22px 0 0;
+      max-width: 38ch;
+      color: var(--muted);
+      font-size: clamp(20px, 2.2vw, 28px);
+      line-height: 1.35;
+    }
+    .meta {
+      margin-top: 28px;
+      color: var(--muted);
+      font-size: 18px;
+    }
+
+    .grid {
+      display: grid;
+      gap: 16px;
+      margin-top: 32px;
+    }
+    .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 22px 22px 20px;
+      box-shadow: 0 10px 30px rgba(91, 33, 182, 0.06);
+    }
+    .card h3 { margin: 0 0 8px; font-size: 22px; }
+    .card p, .card li { margin: 0; color: var(--muted); font-size: 18px; line-height: 1.4; }
+    .card ul { margin: 0; padding-left: 18px; }
+    .card li + li { margin-top: 6px; }
+
+    .list {
+      margin: 28px 0 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 12px;
+      max-width: 980px;
+    }
+    .list li {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px 18px;
+      font-size: 20px;
+      line-height: 1.35;
+    }
+    .list strong { color: var(--ink); }
+    .list span { color: var(--muted); }
+
+    .jobs {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 32px;
+    }
+    .job {
+      background: var(--card);
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      padding: 18px 16px;
+      min-height: 160px;
+    }
+    .job b {
+      display: block;
+      color: var(--accent);
+      font-size: 14px;
+      letter-spacing: 0.08em;
+      margin-bottom: 10px;
+    }
+    .job p { margin: 0; font-size: 18px; line-height: 1.3; }
+
+    .chrome {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 8vw 18px;
+      color: var(--muted);
+      font-size: 14px;
+      background: linear-gradient(to top, var(--paper) 70%, transparent);
+    }
+    .bar {
+      position: absolute;
+      left: 0;
+      top: 0;
+      height: 4px;
+      background: var(--accent);
+      width: 0;
+      transition: width 180ms ease;
+    }
+    .hint { letter-spacing: 0.02em; }
+    button.nav {
+      border: 0;
+      background: transparent;
+      color: var(--accent-deep);
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 8px 0;
+    }
+
+    @media (max-width: 900px) {
+      .slide { padding: 48px 24px 88px; justify-content: flex-start; overflow: auto; }
+      .grid.three, .grid.two, .jobs { grid-template-columns: 1fr; }
+      h1, h2 { max-width: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck" id="deck">
+    <div class="bar" id="bar"></div>
+
+    <section class="slide active">
+      <p class="kicker">Team brief · cn-vision</p>
+      <h1>Campaura is the hall’s front door.</h1>
+      <p class="lede">A catch-up on the pivot from AuraWheel, what just shipped, and what we need from this room.</p>
+      <p class="meta">KSU is the first pilot. The app is already multi-school.</p>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">The pivot</p>
+      <h2>We stopped being a general wellness app.</h2>
+      <p class="lede">Campaura is a residence-hall app. Each school’s data stays separate. KSU names, links, and phone numbers live in that school’s data, not in the app code.</p>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">Who it is for</p>
+      <h2>Three people at the same school.</h2>
+      <div class="grid three">
+        <article class="card">
+          <h3>Residents</h3>
+          <p>They live in a hall, on a floor, with an RA. Hall and floor features are for them.</p>
+        </article>
+        <article class="card">
+          <h3>RAs and housing staff</h3>
+          <p>They post, run duty, and use the staff tools for the people in those halls.</p>
+        </article>
+        <article class="card">
+          <h3>Students off campus</h3>
+          <p>They still belong to the school. They get events, groups, chat, map, resources, schedule, and wellbeing. No hall, floor, or RA.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">Where we started</p>
+      <h2>The pilot core was already in place.</h2>
+      <div class="grid two">
+        <article class="card">
+          <h3>Student side</h3>
+          <ul>
+            <li>Sign-up, hall onboarding, RA codes, class schedule</li>
+            <li>Home, announcements, events, groups, live chat</li>
+            <li>Map, resources, check-in, calming activities, AI assistant</li>
+            <li>Push for announcements and events</li>
+            <li>Privacy export and account deletion</li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>Staff side</h3>
+          <ul>
+            <li>Announcements, events, group approval</li>
+            <li>RA monitor, duty log, incident notes</li>
+            <li>Internal maintenance notes and recognition</li>
+            <li>Typed data layer, multi-school security, CI</li>
+            <li>Accessibility, TestFlight setup, retention docs</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">School identity</p>
+      <h2>School colors, without logos yet.</h2>
+      <p class="lede">Students can opt into their school’s colors. KSU is gold and black. The default Campaura look stays the same. Until a school approves a logo, the app shows initials.</p>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">What students asked for</p>
+      <h2>Five jobs, in the order they showed up.</h2>
+      <div class="jobs">
+        <article class="job"><b>01</b><p>Know what is happening in my hall tonight.</p></article>
+        <article class="job"><b>02</b><p>Find the official way to get a repair started.</p></article>
+        <article class="job"><b>03</b><p>Live with the people next to me.</p></article>
+        <article class="job"><b>04</b><p>Not be alone.</p></article>
+        <article class="job"><b>05</b><p>Find the boring campus facts.</p></article>
+      </div>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">What just shipped</p>
+      <h2>The hall, tonight.</h2>
+      <ul class="list">
+        <li><strong>Repair links.</strong> <span>Work order, laundry, and the hall’s after-hours number. Campaura does not file the request.</span></li>
+        <li><strong>Hall pulse.</strong> <span>Next event, a staff hall note, and whether the RA is on duty.</span></li>
+        <li><strong>Group chat push.</strong> <span>Uses the existing preference, with a quiet-hours mute.</span></li>
+        <li><strong>Edit, cancel, floor targeting.</strong> <span>Announcements and events can be changed after they go out.</span></li>
+        <li><strong>Hall board.</strong> <span>Residents only. Dinner at 6, with report and block.</span></li>
+      </ul>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">What just shipped</p>
+      <h2>Living with the hall.</h2>
+      <ul class="list">
+        <li><strong>Quiet-hours note.</strong> <span>A resident can tell the RA on duty. The neighbor does not see who sent it. It is not a conduct write-up.</span></li>
+        <li><strong>Study matches.</strong> <span>Opt-in, same course, same school. Residents can filter to their hall. No photos.</span></li>
+        <li><strong>Shout-outs.</strong> <span>The named student sees the note only after they agree.</span></li>
+        <li><strong>Today on campus.</strong> <span>Dining hours, menu link, shuttle, laundry, after-hours, staff hall notes. Empty links stay hidden.</span></li>
+        <li><strong>Also in this pass.</strong> <span>A 14-day move-in checklist, an optional check-in note, and the latest AI conversation saved.</span></li>
+      </ul>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">Decisions already made</p>
+      <h2>Worth saying out loud.</h2>
+      <ul class="list">
+        <li><strong>No in-app maintenance requests.</strong> <span>We cannot notify a school’s operations team.</span></li>
+        <li><strong>No roommate agreement.</strong> <span>Dropped.</span></li>
+        <li><strong>No Nutrislice scrape.</strong> <span>Menus stay a link until written permission exists.</span></li>
+        <li><strong>No KSU hard-coding.</strong> <span>Another school fills in its own URLs and numbers.</span></li>
+        <li><strong>Leave out for now.</strong> <span>Packages, club directories, DMs, dating, roommate matching, expense splitting, logos, and a web staff dashboard.</span></li>
+      </ul>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">Direction</p>
+      <h2>Campaura owns the hall.</h2>
+      <p class="lede">We link out to whatever system that school already uses for work orders, laundry, dining, and shuttles.</p>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">Before a demo or TestFlight</p>
+      <h2>Three things first.</h2>
+      <ul class="list">
+        <li><strong>Apply migration 0013</strong> <span>and redeploy send-push. Without that, the new screens have nothing to read.</span></li>
+        <li><strong>Home can crash</strong> <span>with “Cannot read property split of undefined” if quiet-hours fields are missing because 0013 is not on that database.</span></li>
+        <li><strong>Walk three personas:</strong> <span>resident, RA, and a student who does not live on campus.</span></li>
+      </ul>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">For this meeting</p>
+      <h2>What we still need to decide.</h2>
+      <div class="grid two">
+        <article class="card">
+          <h3>Data and permission</h3>
+          <p>Who fills in each school’s links. Whether we pursue Nutrislice and dining-office permission, or stay link-only. Logo licensing, if we want real marks later.</p>
+        </article>
+        <article class="card">
+          <h3>Pilot success at KSU</h3>
+          <p>Residents opening Home at night. RAs using duty and hall notes. Students finding the official repair path.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="slide">
+      <p class="kicker">Close</p>
+      <h1>Useful tonight.</h1>
+      <p class="lede">The latest work makes the hall useful tonight, without pretending we run Housing, dining, or facilities.</p>
+    </section>
+
+    <div class="chrome">
+      <button class="nav" id="prev" type="button">Back</button>
+      <span class="hint" id="count">1 / 13</span>
+      <button class="nav" id="next" type="button">Next</button>
+    </div>
+  </div>
+
+  <script>
+    const slides = [...document.querySelectorAll(".slide")];
+    const bar = document.getElementById("bar");
+    const count = document.getElementById("count");
+    let index = 0;
+
+    function show(next) {
+      index = Math.max(0, Math.min(slides.length - 1, next));
+      slides.forEach((slide, i) => slide.classList.toggle("active", i === index));
+      bar.style.width = ((index + 1) / slides.length) * 100 + "%";
+      count.textContent = (index + 1) + " / " + slides.length;
+    }
+
+    document.getElementById("next").addEventListener("click", () => show(index + 1));
+    document.getElementById("prev").addEventListener("click", () => show(index - 1));
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowRight" || event.key === " " || event.key === "PageDown") {
+        event.preventDefault();
+        show(index + 1);
+      }
+      if (event.key === "ArrowLeft" || event.key === "PageUp") {
+        event.preventDefault();
+        show(index - 1);
+      }
+      if (event.key === "Home") show(0);
+      if (event.key === "End") show(slides.length - 1);
+    });
+    document.getElementById("deck").addEventListener("click", (event) => {
+      if (event.target.closest("button")) return;
+      const mid = window.innerWidth / 2;
+      show(event.clientX < mid ? index - 1 : index + 1);
+    });
+    show(0);
+  </script>
+</body>
+</html>
