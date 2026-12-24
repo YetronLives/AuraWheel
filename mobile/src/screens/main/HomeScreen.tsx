@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Image, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, Modal, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -21,16 +21,34 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 
-import { Card, GradientBackground, SchoolBadge, SchoolWatermark, formatClassTime } from '../../components';
-import { useCurrentUser, useProfiles, useRoles } from '../../api/profile';
+import { Button, Card, GradientBackground, SchoolBadge, SchoolWatermark, formatClassTime } from '../../components';
+import { useCurrentUser, usePreferences, useProfiles, useRoles, useSavePreferences } from '../../api/profile';
 import { useMySchool } from '../../api/tenant';
 import { useAnnouncementsFeed } from '../../api/announcements';
 import { useUpcomingEvents } from '../../api/events';
 import { classesToday, useClassSchedule } from '../../api/schedule';
 import { todaysMood, useRecentMoods } from '../../api/wellness';
 import { useStaffDashboardStats } from '../../api/staff';
+import {
+  formatClock,
+  moveInOpen,
+  useHallNotes,
+  useOnDuty,
+  usePendingShoutouts,
+  useQuietHoursOpen,
+  useSendQuietNote,
+} from '../../api/experience';
+import { errorMessage } from '../../api/errors';
 import { borderRadius, colors, fontSize, fontWeight, spacing } from '../../constants';
 import { useTheme } from '../../hooks/useTheme';
+
+const MOVE_IN_STEPS = [
+  { id: 'ra', label: 'Find your RA' },
+  { id: 'laundry', label: 'Find the laundry room' },
+  { id: 'mailbox', label: 'Find your mailbox' },
+  { id: 'quiet', label: 'Read quiet hours' },
+  { id: 'event', label: 'Go to one hall event' },
+];
 
 const formatEventDate = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -50,6 +68,8 @@ export function HomeScreen() {
   const { isStaffView } = useRoles();
   const school = useMySchool();
   const [refreshing, setRefreshing] = useState(false);
+  const [quietOpen, setQuietOpen] = useState(false);
+  const [quietText, setQuietText] = useState('');
 
   const announcements = useAnnouncementsFeed();
   const events = useUpcomingEvents(3);
@@ -58,6 +78,18 @@ export function HomeScreen() {
   const stats = useStaffDashboardStats(isStaffView);
   const ra = useProfiles([user?.assigned_ra_id]);
   const raProfile = user?.assigned_ra_id ? ra.data?.get(user.assigned_ra_id) : undefined;
+  const preferences = usePreferences();
+  const savePreferences = useSavePreferences();
+  const hallNotes = useHallNotes();
+  const onDuty = useOnDuty();
+  const quietHours = useQuietHoursOpen();
+  const sendQuietNote = useSendQuietNote();
+  const pendingShoutouts = usePendingShoutouts();
+  const resident = !!user?.residence_hall_id;
+  const latestNote = hallNotes.data?.[0];
+  const nextEvent = events.data?.[0];
+  const showMoveIn = resident && moveInOpen(user?.hall_set_at, preferences.data?.move_in_dismissed_at);
+  const moveInChecks = preferences.data?.move_in_checks ?? [];
 
   const latestAnnouncements = announcements.data?.pages[0]?.slice(0, 2) ?? [];
   const today = classesToday(schedule.data);
@@ -71,6 +103,9 @@ export function HomeScreen() {
       schedule.refetch(),
       moods.refetch(),
       isStaffView ? stats.refetch() : Promise.resolve(),
+      hallNotes.refetch(),
+      onDuty.refetch(),
+      pendingShoutouts.refetch(),
     ]);
     setRefreshing(false);
   };
@@ -173,8 +208,58 @@ export function HomeScreen() {
           <Building size={16} color={theme.text.accent} />
           <Text style={[styles.pillText, { color: theme.text.accent }]}>Map</Text>
         </TouchableOpacity>
+        {resident && (
+          <TouchableOpacity
+            style={[styles.pill, { backgroundColor: theme.background.cardSolid }]}
+            onPress={() => navigation.navigate('FloorBoard')}
+            accessibilityRole="button"
+          >
+            <Megaphone size={16} color={theme.text.accent} />
+            <Text style={[styles.pillText, { color: theme.text.accent }]}>Board</Text>
+          </TouchableOpacity>
+        )}
       </View>
     </LinearGradient>
+  );
+
+  const toggleMoveIn = (id: string) => {
+    const next = moveInChecks.includes(id) ? moveInChecks.filter((item) => item !== id) : [...moveInChecks, id];
+    savePreferences.mutate({ move_in_checks: next });
+  };
+
+  const hallPulse = resident ? (
+    <Card variant="default" padding="md" style={styles.listCard}>
+      <Text style={[styles.cardTitle, { color: theme.text.primary }]}>Tonight in your hall</Text>
+      <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>
+        {nextEvent ? `Next: ${nextEvent.title}` : 'No event scheduled'}
+      </Text>
+      {!!latestNote && <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>{latestNote.body}</Text>}
+      <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>
+        {onDuty.data?.length ? `${onDuty.data.join(', ')} is on duty` : 'No RA is clocked in right now'}
+      </Text>
+      {!!school.data && (
+        <Text style={[styles.cardMeta, { color: theme.text.muted }]}>
+          Quiet hours {formatClock(school.data.quiet_hours_start)}–{formatClock(school.data.quiet_hours_end)}
+        </Text>
+      )}
+      <View style={styles.hallActions}>
+        <TouchableOpacity onPress={() => navigation.navigate('StudyMatches')} accessibilityRole="button">
+          <Text style={[styles.pillText, { color: theme.text.accent }]}>Study matches</Text>
+        </TouchableOpacity>
+        {quietHours.data && (
+          <TouchableOpacity onPress={() => setQuietOpen(true)} accessibilityRole="button">
+            <Text style={[styles.pillText, { color: theme.text.accent }]}>Too loud</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+    </Card>
+  ) : (
+    <TouchableOpacity onPress={() => navigation.navigate('StudyMatches')} accessibilityRole="button">
+      <Card variant="default" padding="md" style={styles.listCard}>
+        <Text style={[styles.cardTitle, { color: theme.text.primary }]}>Study matches</Text>
+        <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>Find classmates who opted in for the same course.</Text>
+      </Card>
+    </TouchableOpacity>
   );
 
   const announcementsSection = (
@@ -277,16 +362,41 @@ export function HomeScreen() {
   const student = (
     <>
       {hallCard}
+      {(pendingShoutouts.data?.length ?? 0) > 0 &&
+        linkCard(Heart, 'You have a shout-out', 'A staff member wrote you a note. You can read it after you agree.', () =>
+          navigation.navigate('ShoutOuts')
+        )}
+      {showMoveIn && (
+        <Card variant="default" padding="md" style={styles.listCard}>
+          <Text style={[styles.cardTitle, { color: theme.text.primary }]}>New to this hall</Text>
+          {MOVE_IN_STEPS.map((step) => (
+            <TouchableOpacity key={step.id} onPress={() => toggleMoveIn(step.id)} accessibilityRole="checkbox" accessibilityState={{ checked: moveInChecks.includes(step.id) }}>
+              <Text style={[styles.cardMeta, { color: moveInChecks.includes(step.id) ? theme.text.accent : theme.text.secondary }]}>
+                {moveInChecks.includes(step.id) ? 'Done · ' : ''}
+                {step.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+          <TouchableOpacity onPress={() => savePreferences.mutate({ move_in_dismissed_at: new Date().toISOString() })} accessibilityRole="button">
+            <Text style={[styles.cardMeta, { color: theme.text.muted }]}>Dismiss</Text>
+          </TouchableOpacity>
+        </Card>
+      )}
+      {hallPulse}
       {announcementsSection}
       {classesSection}
       {eventsSection}
 
-      {sectionHeader('Your RA')}
-      {linkCard(
-        UserPlus,
-        raProfile ? raProfile.name : 'Connect with your RA',
-        raProfile ? `${raProfile.residence_hall ?? 'Your hall'} · Here to help with anything` : "Enter your RA's code in Profile",
-        () => navigation.navigate('Profile')
+      {resident && (
+        <>
+          {sectionHeader('Your RA')}
+          {linkCard(
+            UserPlus,
+            raProfile ? raProfile.name : 'Connect with your RA',
+            raProfile ? `${raProfile.residence_hall ?? 'Your hall'} · Here to help with anything` : "Enter your RA's code in Profile",
+            () => navigation.navigate('Profile')
+          )}
+        </>
       )}
 
       <TouchableOpacity onPress={() => navigation.navigate('EmotionWheel')} accessibilityRole="button">
@@ -377,6 +487,39 @@ export function HomeScreen() {
           {header}
           {isStaffView ? staff : student}
         </ScrollView>
+        <Modal visible={quietOpen} transparent animationType="slide" onRequestClose={() => setQuietOpen(false)}>
+          <View style={styles.modalOverlay}>
+            <View style={[styles.modalCard, { backgroundColor: theme.background.primary }]}>
+              <Text style={[styles.cardTitle, { color: theme.text.primary }]}>Tell the RA on duty</Text>
+              <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>
+                Your neighbor will not see who sent this. It is not a conduct write-up.
+              </Text>
+              <TextInput
+                value={quietText}
+                onChangeText={setQuietText}
+                placeholder="Optional detail"
+                placeholderTextColor={theme.input.placeholder}
+                maxLength={280}
+                style={[styles.quietInput, { color: theme.text.primary, borderColor: theme.input.border }]}
+              />
+              <Button
+                title="Send"
+                onPress={async () => {
+                  try {
+                    await sendQuietNote.mutateAsync(quietText);
+                    setQuietText('');
+                    setQuietOpen(false);
+                    Alert.alert('Sent', 'The RA on duty can see your note.');
+                  } catch (error) {
+                    Alert.alert('Not sent', errorMessage(error));
+                  }
+                }}
+                loading={sendQuietNote.isPending}
+              />
+              <Button title="Close" variant="outline" onPress={() => setQuietOpen(false)} />
+            </View>
+          </View>
+        </Modal>
       </SafeAreaView>
     </GradientBackground>
   );
@@ -391,6 +534,9 @@ const styles = StyleSheet.create({
   greeting: { fontSize: fontSize.lg, fontWeight: fontWeight.medium },
 
   hallCard: { borderRadius: borderRadius.card, padding: spacing.xl, marginBottom: spacing.md, overflow: 'hidden' },
+  modalOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
+  modalCard: { padding: spacing.xl, gap: spacing.md, borderTopLeftRadius: borderRadius.card, borderTopRightRadius: borderRadius.card },
+  quietInput: { borderWidth: 1, borderRadius: borderRadius.lg, padding: spacing.md, minHeight: 72 },
   hallName: { fontSize: fontSize.xl, fontWeight: fontWeight.bold },
   hallActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg },
   pill: {

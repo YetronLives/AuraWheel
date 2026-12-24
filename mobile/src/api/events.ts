@@ -21,6 +21,7 @@ export function useUpcomingEvents(limit = 50) {
       const { data, error } = await supabase
         .from('events')
         .select('*')
+        .is('cancelled_at', null)
         .gte('starts_at', new Date().toISOString())
         .order('starts_at', { ascending: true })
         .limit(limit);
@@ -117,5 +118,34 @@ export function useCreateEvent() {
       requestPushFanout('events', event.id);
       queryClient.invalidateQueries({ queryKey: ['events'] });
     },
+  });
+}
+
+export function useCancelEvent() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from('events').update({ cancelled_at: new Date().toISOString() }).eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['events'] }),
+  });
+}
+
+export function useUpdateEvent() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { id: string; title: string; description: string | null; location_text: string | null }) => {
+      const { error } = await supabase
+        .from('events')
+        .update({
+          title: input.title.trim(),
+          description: input.description,
+          location_text: input.location_text,
+        })
+        .eq('id', input.id);
+      if (error) throw error;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['events'] }),
   });
 }

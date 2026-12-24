@@ -12,7 +12,7 @@ import { useNavigation } from '@react-navigation/native';
 import { ArrowLeft, Send, Users, Building, Globe } from 'lucide-react-native';
 
 import { GradientBackground, Button, Input, Card } from '../../components';
-import { useCreateAnnouncement } from '../../api/announcements';
+import { useCancelAnnouncement, useCreateAnnouncement, useMyAnnouncements, useUpdateAnnouncement } from '../../api/announcements';
 import { hallsForCampus, useCampuses, useMySchool, useResidenceHalls } from '../../api/tenant';
 import { errorMessage } from '../../api/errors';
 import {
@@ -41,6 +41,11 @@ export function AdminAnnouncementsScreen() {
   const [targetAudience, setTargetAudience] = useState<TargetAudience>('all');
   const [targetCampusId, setTargetCampusId] = useState<string | null>(null);
   const [targetHallId, setTargetHallId] = useState<string | null>(null);
+  const [targetFloor, setTargetFloor] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const mine = useMyAnnouncements();
+  const updateAnnouncement = useUpdateAnnouncement();
+  const cancelAnnouncement = useCancelAnnouncement();
 
   const targetCampus = campuses.find((c) => c.id === targetCampusId) ?? null;
   const targetHall = halls.find((h) => h.id === targetHallId) ?? null;
@@ -50,6 +55,7 @@ export function AdminAnnouncementsScreen() {
     { value: 'all', label: 'Everyone', icon: Globe },
     ...(multiCampus ? [{ value: 'campus' as const, label: 'One campus', icon: Building }] : []),
     { value: 'residence_hall', label: 'One hall', icon: Users },
+    { value: 'floor', label: 'One floor', icon: Users },
   ];
 
   const handleSend = async () => {
@@ -61,26 +67,38 @@ export function AdminAnnouncementsScreen() {
       Alert.alert('Missing info', 'Choose a campus.');
       return;
     }
-    if (targetAudience === 'residence_hall' && !targetHall) {
+    if ((targetAudience === 'residence_hall' || targetAudience === 'floor') && !targetHall) {
       Alert.alert('Missing info', 'Choose a residence hall.');
+      return;
+    }
+    const floorNumber = Number(targetFloor);
+    if (targetAudience === 'floor' && (!Number.isInteger(floorNumber) || floorNumber < 0)) {
+      Alert.alert('Missing info', 'Enter the floor number.');
       return;
     }
 
     try {
-      await createAnnouncement.mutateAsync({
-        title,
-        content,
-        targetAudience,
-        targetCampusId: targetAudience === 'campus' ? targetCampusId : targetHall?.campus_id ?? null,
-        targetResidenceHallId: targetAudience === 'residence_hall' ? targetHallId : null,
-        targetResidenceHallName: targetAudience === 'residence_hall' ? targetHall?.name ?? null : null,
-      });
-      Alert.alert('Sent', 'Your announcement is live.');
+      if (editingId) {
+        await updateAnnouncement.mutateAsync({ id: editingId, title, content });
+        setEditingId(null);
+      } else {
+        await createAnnouncement.mutateAsync({
+          title,
+          content,
+          targetAudience,
+          targetCampusId: targetAudience === 'campus' ? targetCampusId : targetHall?.campus_id ?? null,
+          targetResidenceHallId: targetAudience === 'residence_hall' || targetAudience === 'floor' ? targetHallId : null,
+          targetResidenceHallName: targetAudience === 'residence_hall' || targetAudience === 'floor' ? targetHall?.name ?? null : null,
+          targetFloor: targetAudience === 'floor' ? floorNumber : null,
+        });
+      }
+      Alert.alert(editingId ? 'Saved' : 'Sent', editingId ? 'Your announcement is updated.' : 'Your announcement is live.');
       setTitle('');
       setContent('');
       setTargetAudience('all');
       setTargetCampusId(null);
       setTargetHallId(null);
+      setTargetFloor('');
     } catch (err) {
       Alert.alert('Could not send', errorMessage(err));
     }
@@ -94,6 +112,8 @@ export function AdminAnnouncementsScreen() {
           : 'Choose a campus.';
       case 'residence_hall':
         return targetHall ? `Residents of ${targetHall.name} will see this.` : 'Choose a residence hall.';
+      case 'floor':
+        return targetHall && targetFloor ? `Floor ${targetFloor} in ${targetHall.name} will see this.` : 'Choose a hall and floor.';
       default:
         return `Everyone at ${school.data?.name ?? 'your school'} will see this.`;
     }
@@ -181,7 +201,7 @@ export function AdminAnnouncementsScreen() {
           </View>
 
           {/* Campus Selection */}
-          {multiCampus && (targetAudience === 'campus' || targetAudience === 'residence_hall') && (
+          {multiCampus && (targetAudience === 'campus' || targetAudience === 'residence_hall' || targetAudience === 'floor') && (
             <Card variant="default" padding="md" style={styles.selectionCard}>
               <Text style={[styles.selectionLabel, { color: theme.text.secondary }]}>
                 Select Campus
@@ -218,7 +238,7 @@ export function AdminAnnouncementsScreen() {
           )}
 
           {/* Residence Hall Selection */}
-          {targetAudience === 'residence_hall' && (!multiCampus || targetCampus) && (
+          {(targetAudience === 'residence_hall' || targetAudience === 'floor') && (!multiCampus || targetCampus) && (
             <Card variant="default" padding="md" style={styles.selectionCard}>
               <Text style={[styles.selectionLabel, { color: theme.text.secondary }]}>
                 Select Residence Hall
@@ -254,6 +274,43 @@ export function AdminAnnouncementsScreen() {
             </Card>
           )}
 
+          {targetAudience === 'floor' && (
+            <Card variant="default" padding="md" style={styles.selectionCard}>
+              <Input value={targetFloor} onChangeText={setTargetFloor} label="Floor number" placeholder="3" keyboardType="numeric" />
+            </Card>
+          )}
+
+          {(mine.data ?? []).length > 0 && (
+            <>
+              <Text style={[styles.sectionTitle, { color: theme.text.purple }]}>Your posts</Text>
+              {(mine.data ?? []).map((item) => (
+                <Card key={item.id} variant="default" padding="md" style={styles.selectionCard}>
+                  <Text style={{ color: theme.text.primary, fontWeight: '600' }}>
+                    {item.title}
+                    {item.cancelled_at ? ' · Cancelled' : ''}
+                  </Text>
+                  {!item.cancelled_at && (
+                    <View style={{ flexDirection: 'row', gap: 16, marginTop: 8 }}>
+                      <TouchableOpacity
+                        onPress={() => {
+                          setEditingId(item.id);
+                          setTitle(item.title);
+                          setContent(item.content);
+                        }}
+                        accessibilityRole="button"
+                      >
+                        <Text style={{ color: theme.text.accent }}>Edit</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={() => cancelAnnouncement.mutate(item.id)} accessibilityRole="button">
+                        <Text style={{ color: theme.text.accent }}>Cancel</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </Card>
+              ))}
+            </>
+          )}
+
           {/* Audience Description */}
           <Card variant="default" padding="md" style={styles.descriptionCard}>
             <Text style={[styles.descriptionText, { color: theme.text.secondary }]}>
@@ -265,9 +322,9 @@ export function AdminAnnouncementsScreen() {
         {/* Send Button */}
         <View style={styles.footer}>
           <Button
-            title="Send Announcement"
+            title={editingId ? 'Save changes' : 'Send Announcement'}
             onPress={handleSend}
-            loading={loading}
+            loading={loading || updateAnnouncement.isPending}
             disabled={!title.trim() || !content.trim()}
             fullWidth
             icon={<Send size={18} color={colors.white} />}

@@ -6,7 +6,9 @@ import { AlertTriangle, ExternalLink, LifeBuoy, Mail, MapPin, Phone } from 'luci
 
 import { Card, GradientBackground, StateView } from '../../components';
 import { useCampusPlaces, useCampusResources } from '../../api/campus';
-import { useDefaultCampus } from '../../api/tenant';
+import { useDefaultCampus, useMySchool, useResidenceHalls } from '../../api/tenant';
+import { useCurrentUser } from '../../api/profile';
+import { useHallNotes } from '../../api/experience';
 import { errorMessage } from '../../api/errors';
 import {
   borderRadius,
@@ -42,6 +44,14 @@ export function ResourcesScreen() {
   const campus = useDefaultCampus();
   const resources = useCampusResources();
   const places = useCampusPlaces(campus?.id ?? null);
+  const user = useCurrentUser();
+  const school = useMySchool().data;
+  const halls = useResidenceHalls().data ?? [];
+  const myHall = halls.find((hall) => hall.id === user?.residence_hall_id);
+  const notes = useHallNotes();
+  // Menu content stays a link to the school's site. Showing the food inside
+  // Campaura needs written permission from the menu vendor and that school's
+  // dining office. Do not call an undocumented menu API.
 
   const grouped = useMemo(() => {
     const emergency = (resources.data ?? []).filter((r) => r.is_emergency);
@@ -120,8 +130,32 @@ export function ResourcesScreen() {
     </>
   );
 
+  const linkRow = (label: string, detail: string, onPress: () => void) => (
+    <TouchableOpacity key={label} onPress={onPress} accessibilityRole="link">
+      <Card variant="default" padding="md" style={styles.card}>
+        <Text style={[styles.cardTitle, { color: theme.text.primary }]}>{label}</Text>
+        <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>{detail}</Text>
+      </Card>
+    </TouchableOpacity>
+  );
+
   const campusTab = (
     <>
+      {!!school?.dining_hours_url && linkRow('Dining hours', 'Hours from your school', () => Linking.openURL(school.dining_hours_url!))}
+      {!!school?.dining_menu_url && linkRow('Dining menu', 'Opens your school’s menu site', () => Linking.openURL(school.dining_menu_url!))}
+      {!!school?.shuttle_url && linkRow('Shuttle', 'Campus transportation', () => Linking.openURL(school.shuttle_url!))}
+      {!!user?.residence_hall_id && !!school?.work_order_url &&
+        linkRow('Room work order', 'File this with housing, outside Campaura', () => Linking.openURL(school.work_order_url!))}
+      {!!user?.residence_hall_id && !!school?.laundry_url &&
+        linkRow('Laundry help', 'How machine repairs work at your school', () => Linking.openURL(school.laundry_url!))}
+      {!!user?.residence_hall_id && !!myHall?.after_hours_phone &&
+        linkRow('After hours', myHall.after_hours_phone, () => Linking.openURL(`tel:${myHall.after_hours_phone!.replace(/[^\d+]/g, '')}`))}
+      {(notes.data ?? []).slice(0, 3).map((note) => (
+        <Card key={note.id} variant="default" padding="md" style={styles.card}>
+          <Text style={[styles.cardTitle, { color: theme.text.primary }]}>From housing staff</Text>
+          <Text style={[styles.cardMeta, { color: theme.text.secondary }]}>{note.body}</Text>
+        </Card>
+      ))}
       <TouchableOpacity onPress={() => navigation.navigate('CampusMap')} accessibilityRole="button">
         <Card variant="gradient" padding="lg" style={styles.mapCard}>
           <MapPin size={32} color={theme.text.accent} />

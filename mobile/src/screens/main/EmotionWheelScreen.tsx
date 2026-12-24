@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
+  TextInput,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
@@ -38,6 +39,7 @@ export function EmotionWheelScreen() {
 
   const [selectedPrimary, setSelectedPrimary] = useState<string | null>(null);
   const [selectedSecondary, setSelectedSecondary] = useState<string | null>(null);
+  const [note, setNote] = useState('');
   const [intensity, setIntensity] = useState(5);
   const [saved, setSaved] = useState(false);
 
@@ -57,7 +59,7 @@ export function EmotionWheelScreen() {
   const handleSave = async () => {
     if (!selectedPrimary || !selectedSecondary) return;
     try {
-      await logMood.mutateAsync({ primaryEmotion: selectedPrimary, secondaryEmotion: selectedSecondary, intensity });
+      await logMood.mutateAsync({ primaryEmotion: selectedPrimary, secondaryEmotion: selectedSecondary, intensity, notes: note });
       setSaved(true);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch {
@@ -69,6 +71,7 @@ export function EmotionWheelScreen() {
     setSelectedPrimary(null);
     setSelectedSecondary(null);
     setIntensity(5);
+    setNote('');
     setSaved(false);
     logMood.reset();
   };
@@ -222,6 +225,24 @@ export function EmotionWheelScreen() {
                     ))}
                   </View>
                 </Card>
+              )}
+
+              {selectedSecondary && (
+                <TextInput
+                  value={note}
+                  onChangeText={setNote}
+                  placeholder="Add a note (optional)"
+                  placeholderTextColor={theme.input.placeholder}
+                  maxLength={280}
+                  style={{
+                    color: theme.text.primary,
+                    borderColor: theme.input.border,
+                    borderWidth: 1,
+                    borderRadius: borderRadius.lg,
+                    padding: spacing.md,
+                    marginBottom: spacing.md,
+                  }}
+                />
               )}
 
               {logMood.isError && (

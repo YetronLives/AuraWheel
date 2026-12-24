@@ -1,8 +1,9 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { supabase } from './supabase';
 import { requestPushFanout } from './push';
 import { useCurrentUser } from './profile';
+import { useUserId } from '../store';
 import type { Announcement, TargetAudience } from '../types';
 
 export const announcementKeys = {
@@ -20,6 +21,7 @@ export function useAnnouncementsFeed() {
       let query = supabase
         .from('announcements')
         .select('*')
+        .is('cancelled_at', null)
         .order('created_at', { ascending: false })
         .limit(PAGE_SIZE);
       if (pageParam) query = query.lt('created_at', pageParam);
@@ -41,6 +43,7 @@ export interface NewAnnouncement {
   targetCampusId?: string | null;
   targetResidenceHallId?: string | null;
   targetResidenceHallName?: string | null;
+  targetFloor?: number | null;
 }
 
 export function useCreateAnnouncement() {
@@ -56,6 +59,7 @@ export function useCreateAnnouncement() {
           target_campus_id: input.targetCampusId ?? null,
           target_residence_hall_id: input.targetResidenceHallId ?? null,
           target_residence_hall: input.targetResidenceHallName ?? null,
+          target_floor: input.targetFloor ?? null,
         })
         .select('*')
         .single();
@@ -66,5 +70,51 @@ export function useCreateAnnouncement() {
       requestPushFanout('announcements', announcement.id);
       queryClient.invalidateQueries({ queryKey: ['announcements'] });
     },
+  });
+}
+
+export function useUpdateAnnouncement() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { id: string; title: string; content: string }) => {
+      const { error } = await supabase
+        .from('announcements')
+        .update({ title: input.title.trim(), content: input.content.trim() })
+        .eq('id', input.id);
+      if (error) throw error;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['announcements'] }),
+  });
+}
+
+export function useCancelAnnouncement() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase
+        .from('announcements')
+        .update({ cancelled_at: new Date().toISOString() })
+        .eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['announcements'] }),
+  });
+}
+
+export function useMyAnnouncements() {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: ['announcements', 'mine', userId],
+    queryFn: async (): Promise<Announcement[]> => {
+      const { data, error } = await supabase
+        .from('announcements')
+        .select('*')
+        .eq('created_by', userId!)
+        .order('created_at', { ascending: false })
+        .limit(20);
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: !!userId,
   });
 }

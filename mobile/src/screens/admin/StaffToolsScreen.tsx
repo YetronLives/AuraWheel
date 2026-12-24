@@ -9,6 +9,8 @@ import {
   AlertTriangle,
   Wrench,
   Award,
+  Megaphone,
+  MessageSquare,
   ShieldCheck,
   Activity,
   LayoutDashboard,
@@ -67,10 +69,24 @@ export function StaffToolsScreen() {
     },
     {
       title: 'Recognition',
-      description: 'Send a shout-out to a peer or resident',
+      description: 'Write a shout-out a student can choose to read',
       icon: Award,
       screen: 'Recognition',
       gradient: gradients.wellness.energy.light,
+    },
+    {
+      title: 'Hall notes',
+      description: 'Pin a note residents see on Home',
+      icon: Megaphone,
+      screen: 'HallNotes',
+      gradient: gradients.wellness.focus.light,
+    },
+    {
+      title: 'Quiet hours',
+      description: 'Notes from residents about noise',
+      icon: MessageSquare,
+      screen: 'QuietNotes',
+      gradient: gradients.wellness.balance.light,
     },
   ];
 

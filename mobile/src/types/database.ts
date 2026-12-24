@@ -83,6 +83,8 @@ export type Database = {
           target_residence_hall_id: string | null
           title: string
           updated_at: string | null
+          cancelled_at: string | null
+          target_floor: number | null
         }
         ComputedFields: never
         Insert: {
@@ -101,6 +103,8 @@ export type Database = {
           target_residence_hall_id?: string | null
           title: string
           updated_at?: string | null
+          cancelled_at?: string | null
+          target_floor?: number | null
         }
         Update: {
           content?: string
@@ -118,6 +122,8 @@ export type Database = {
           target_residence_hall_id?: string | null
           title?: string
           updated_at?: string | null
+          cancelled_at?: string | null
+          target_floor?: number | null
         }
         Relationships: [
           {
@@ -619,6 +625,8 @@ export type Database = {
           target_residence_hall_id: string | null
           title: string
           updated_at: string | null
+          cancelled_at: string | null
+          target_floor: number | null
         }
         ComputedFields: never
         Insert: {
@@ -645,6 +653,8 @@ export type Database = {
           target_residence_hall_id?: string | null
           title: string
           updated_at?: string | null
+          cancelled_at?: string | null
+          target_floor?: number | null
         }
         Update: {
           capacity?: number | null
@@ -670,6 +680,8 @@ export type Database = {
           target_residence_hall_id?: string | null
           title?: string
           updated_at?: string | null
+          cancelled_at?: string | null
+          target_floor?: number | null
         }
         Relationships: [
           {
@@ -723,6 +735,7 @@ export type Database = {
           id: string
           message: string
           user_id: string | null
+          push_sent_at: string | null
         }
         ComputedFields: never
         Insert: {
@@ -731,6 +744,7 @@ export type Database = {
           id?: string
           message: string
           user_id?: string | null
+          push_sent_at?: string | null
         }
         Update: {
           created_at?: string | null
@@ -738,6 +752,7 @@ export type Database = {
           id?: string
           message?: string
           user_id?: string | null
+          push_sent_at?: string | null
         }
         Relationships: [
           {
@@ -1130,6 +1145,8 @@ export type Database = {
           school_id: string
           to_name: string | null
           to_user: string | null
+          accepted_at: string | null
+          declined_at: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1142,6 +1159,8 @@ export type Database = {
           school_id?: string
           to_name?: string | null
           to_user?: string | null
+          accepted_at?: string | null
+          declined_at?: string | null
         }
         Update: {
           category?: Database["public"]["Enums"]["recognition_category"]
@@ -1153,6 +1172,8 @@ export type Database = {
           school_id?: string
           to_name?: string | null
           to_user?: string | null
+          accepted_at?: string | null
+          declined_at?: string | null
         }
         Relationships: [
           {
@@ -1191,6 +1212,7 @@ export type Database = {
           school: string | null
           school_id: string
           total_floors: number | null
+          after_hours_phone: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1205,6 +1227,7 @@ export type Database = {
           school?: string | null
           school_id?: string
           total_floors?: number | null
+          after_hours_phone?: string | null
         }
         Update: {
           address?: string | null
@@ -1218,6 +1241,7 @@ export type Database = {
           school?: string | null
           school_id?: string
           total_floors?: number | null
+          after_hours_phone?: string | null
         }
         Relationships: [
           {
@@ -1369,6 +1393,13 @@ export type Database = {
           timezone: string
           updated_at: string | null
           website_url: string | null
+          work_order_url: string | null
+          laundry_url: string | null
+          dining_hours_url: string | null
+          dining_menu_url: string | null
+          shuttle_url: string | null
+          quiet_hours_start: string
+          quiet_hours_end: string
         }
         ComputedFields: never
         Insert: {
@@ -1385,6 +1416,13 @@ export type Database = {
           timezone?: string
           updated_at?: string | null
           website_url?: string | null
+          work_order_url?: string | null
+          laundry_url?: string | null
+          dining_hours_url?: string | null
+          dining_menu_url?: string | null
+          shuttle_url?: string | null
+          quiet_hours_start?: string
+          quiet_hours_end?: string
         }
         Update: {
           created_at?: string | null
@@ -1400,6 +1438,13 @@ export type Database = {
           timezone?: string
           updated_at?: string | null
           website_url?: string | null
+          work_order_url?: string | null
+          laundry_url?: string | null
+          dining_hours_url?: string | null
+          dining_menu_url?: string | null
+          shuttle_url?: string | null
+          quiet_hours_start?: string
+          quiet_hours_end?: string
         }
         Relationships: []
       }
@@ -1540,6 +1585,10 @@ export type Database = {
           notify_announcements: boolean
           notify_events: boolean
           notify_group_messages: boolean
+          mute_chat_quiet_hours: boolean
+          study_opt_in: boolean
+          move_in_dismissed_at: string | null
+          move_in_checks: string[]
           reminder_time: string | null
           second_reminder_time: string | null
           user_id: string
@@ -1555,6 +1604,10 @@ export type Database = {
           notify_announcements?: boolean
           notify_events?: boolean
           notify_group_messages?: boolean
+          mute_chat_quiet_hours?: boolean
+          study_opt_in?: boolean
+          move_in_dismissed_at?: string | null
+          move_in_checks?: string[]
           reminder_time?: string | null
           second_reminder_time?: string | null
           user_id: string
@@ -1569,6 +1622,10 @@ export type Database = {
           notify_announcements?: boolean
           notify_events?: boolean
           notify_group_messages?: boolean
+          mute_chat_quiet_hours?: boolean
+          study_opt_in?: boolean
+          move_in_dismissed_at?: string | null
+          move_in_checks?: string[]
           reminder_time?: string | null
           second_reminder_time?: string | null
           user_id?: string
@@ -1621,6 +1678,7 @@ export type Database = {
           created_at: string | null
           email: string
           floor: number | null
+          hall_set_at: string | null
           id: string
           name: string
           onboarding_completed_at: string | null
@@ -1641,6 +1699,7 @@ export type Database = {
           created_at?: string | null
           email: string
           floor?: number | null
+          hall_set_at?: string | null
           id: string
           name: string
           onboarding_completed_at?: string | null
@@ -1660,6 +1719,7 @@ export type Database = {
           created_at?: string | null
           email?: string
           floor?: number | null
+          hall_set_at?: string | null
           id?: string
           name?: string
           onboarding_completed_at?: string | null
@@ -1702,6 +1762,118 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      hall_notes: {
+        Row: {
+          id: string
+          school_id: string
+          residence_hall_id: string | null
+          author_id: string | null
+          body: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          school_id?: string
+          residence_hall_id?: string | null
+          author_id?: string | null
+          body: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          school_id?: string
+          residence_hall_id?: string | null
+          author_id?: string | null
+          body?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
+      floor_posts: {
+        Row: {
+          id: string
+          school_id: string
+          residence_hall_id: string
+          floor: number | null
+          author_id: string
+          body: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          school_id?: string
+          residence_hall_id: string
+          floor?: number | null
+          author_id?: string
+          body: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          body?: string
+        }
+        Relationships: []
+      }
+      floor_post_reports: {
+        Row: {
+          id: string
+          post_id: string
+          reporter_id: string
+          reason: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          post_id: string
+          reporter_id?: string
+          reason: string
+          created_at?: string
+        }
+        Update: {
+          reason?: string
+        }
+        Relationships: []
+      }
+      user_blocks: {
+        Row: {
+          blocker_id: string
+          blocked_id: string
+          created_at: string
+        }
+        Insert: {
+          blocker_id?: string
+          blocked_id: string
+          created_at?: string
+        }
+        Update: {
+          blocked_id?: string
+        }
+        Relationships: []
+      }
+      quiet_notes: {
+        Row: {
+          id: string
+          school_id: string
+          residence_hall_id: string
+          floor: number | null
+          author_id: string
+          note: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          school_id?: string
+          residence_hall_id: string
+          floor?: number | null
+          author_id?: string
+          note?: string | null
+          created_at?: string
+        }
+        Update: {
+          note?: string | null
+        }
+        Relationships: []
       }
       weekly_mood_summary: {
         Row: {
@@ -1884,6 +2056,20 @@ export type Database = {
         Returns: string
       }
       current_school_id: { Args: Record<PropertyKey, never>; Returns: string }
+      current_floor: { Args: Record<PropertyKey, never>; Returns: number }
+      within_quiet_hours: { Args: Record<PropertyKey, never>; Returns: boolean }
+      on_duty_for_my_hall: { Args: Record<PropertyKey, never>; Returns: { staff_name: string }[] }
+      study_matches: {
+        Args: { p_hall_only?: boolean }
+        Returns: { user_id: string; name: string; class_name: string; same_hall: boolean }[]
+      }
+      pending_shoutouts: { Args: Record<PropertyKey, never>; Returns: { id: string; created_at: string }[] }
+      accept_shoutout: { Args: { p_id: string }; Returns: undefined }
+      decline_shoutout: { Args: { p_id: string }; Returns: undefined }
+      create_shoutout: {
+        Args: { p_email: string; p_name: string; p_message: string; p_category: Database["public"]["Enums"]["recognition_category"] }
+        Returns: string
+      }
       generate_ra_referral_code: {
         Args: Record<PropertyKey, never>
         Returns: string

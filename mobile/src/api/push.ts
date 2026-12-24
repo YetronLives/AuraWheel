@@ -19,7 +19,7 @@ export async function registerPushToken(userId: string): Promise<void> {
 }
 
 // The database also triggers this; send-push sends each item only once.
-export function requestPushFanout(type: 'announcements' | 'events', id: string): void {
+export function requestPushFanout(type: 'announcements' | 'events' | 'messages', id: string): void {
   supabase.functions
     .invoke('send-push', { body: { type, id } })
     .then(({ error }) => {

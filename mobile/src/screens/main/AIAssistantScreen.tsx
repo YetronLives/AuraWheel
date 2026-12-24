@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -64,6 +64,45 @@ export function AIAssistantScreen() {
   ]);
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(false);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    supabase
+      .from('ai_chat_sessions')
+      .select('id, messages')
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!active || !data || !Array.isArray(data.messages) || data.messages.length === 0) return;
+        setSessionId(data.id);
+        setMessages(data.messages as unknown as AIMessage[]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (messages.length <= 1) return;
+    const payload = messages;
+    const timer = setTimeout(() => {
+      if (sessionId) {
+        void supabase.from('ai_chat_sessions').update({ messages: payload as unknown as never }).eq('id', sessionId);
+        return;
+      }
+      void supabase
+        .from('ai_chat_sessions')
+        .insert({ messages: payload as unknown as never })
+        .select('id')
+        .single()
+        .then(({ data }) => {
+          if (data) setSessionId(data.id);
+        });
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [messages, sessionId]);
 
   const handleSend = async () => {
     if (!inputText.trim() || loading) return;

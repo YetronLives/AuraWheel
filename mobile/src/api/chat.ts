@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query';
 
 import { supabase } from './supabase';
+import { requestPushFanout } from './push';
 import { useUserId } from '../store';
 import type { GroupChatMessage } from '../types';
 
@@ -93,11 +94,13 @@ export function useSendMessage(groupId: string) {
         user_id: userId,
         message: text.trim(),
         created_at: new Date().toISOString(),
+        push_sent_at: null,
       };
       queryClient.setQueryData<MessagePages>(key, (data) => addNewestMessage(data, optimistic));
     },
     onSuccess: (message, { tempId }) => {
       queryClient.setQueryData<MessagePages>(key, (data) => addNewestMessage(data, message, tempId));
+      requestPushFanout('messages', message.id);
     },
     onError: (_error, { tempId }) => {
       queryClient.setQueryData<MessagePages>(key, (data) =>

@@ -36,6 +36,9 @@ import StudyBuddiesScreen from '../screens/social/StudyBuddiesScreen';
 import GroupChatScreen from '../screens/social/GroupChatScreen';
 import RequestGroupScreen from '../screens/social/RequestGroupScreen';
 import EventsScreen from '../screens/social/EventsScreen';
+import FloorBoardScreen from '../screens/social/FloorBoardScreen';
+import StudyMatchesScreen from '../screens/social/StudyMatchesScreen';
+import ShoutOutsScreen from '../screens/main/ShoutOutsScreen';
 import AdminDashboardScreen from '../screens/admin/AdminDashboardScreen';
 import AdminGroupsScreen from '../screens/admin/AdminGroupsScreen';
 import AdminAnnouncementsScreen from '../screens/admin/AdminAnnouncementsScreen';
@@ -46,6 +49,8 @@ import DutyLogScreen from '../screens/admin/DutyLogScreen';
 import IncidentReportScreen from '../screens/admin/IncidentReportScreen';
 import MaintenanceScreen from '../screens/admin/MaintenanceScreen';
 import RecognitionScreen from '../screens/admin/RecognitionScreen';
+import HallNotesScreen from '../screens/admin/HallNotesScreen';
+import QuietNotesScreen from '../screens/admin/QuietNotesScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -70,6 +75,9 @@ function MainStack() {
       <Stack.Screen name="GroupChat" component={GroupChatScreen} />
       <Stack.Screen name="RequestGroup" component={RequestGroupScreen} />
       <Stack.Screen name="Events" component={EventsScreen} />
+      <Stack.Screen name="FloorBoard" component={FloorBoardScreen} />
+      <Stack.Screen name="StudyMatches" component={StudyMatchesScreen} />
+      <Stack.Screen name="ShoutOuts" component={ShoutOutsScreen} />
       <Stack.Screen name="EmotionWheel" component={EmotionWheelScreen} />
       <Stack.Screen name="Insights" component={InsightsScreen} />
       <Stack.Screen name="Unwind" component={UnwindScreen} />
@@ -87,6 +95,8 @@ function MainStack() {
           <Stack.Screen name="IncidentReport" component={IncidentReportScreen} />
           <Stack.Screen name="Maintenance" component={MaintenanceScreen} />
           <Stack.Screen name="Recognition" component={RecognitionScreen} />
+          <Stack.Screen name="HallNotes" component={HallNotesScreen} />
+          <Stack.Screen name="QuietNotes" component={QuietNotesScreen} />
         </>
       )}
     </Stack.Navigator>

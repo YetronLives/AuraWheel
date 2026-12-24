@@ -20,7 +20,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { ArrowLeft, Calendar, MapPin, Clock, Plus, X, ImagePlus } from 'lucide-react-native';
 
 import { GradientBackground, Card, Button, Input } from '../../components';
-import { useCreateEvent, useMyRsvps, useToggleRsvp, useUpcomingEvents } from '../../api/events';
+import { useCancelEvent, useCreateEvent, useMyRsvps, useToggleRsvp, useUpcomingEvents, useUpdateEvent } from '../../api/events';
 import { useCurrentUser, useRoles } from '../../api/profile';
 import { errorMessage } from '../../api/errors';
 import {
@@ -43,10 +43,13 @@ export function EventsScreen() {
   const rsvps = useMyRsvps().data ?? {};
   const toggleRsvp = useToggleRsvp();
   const createEvent = useCreateEvent();
-  const creating = createEvent.isPending;
+  const updateEvent = useUpdateEvent();
+  const cancelEvent = useCancelEvent();
+  const creating = createEvent.isPending || updateEvent.isPending;
 
   const [showCreate, setShowCreate] = useState(false);
-  const [forMyHall, setForMyHall] = useState(true);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [invite, setInvite] = useState<'all' | 'residence_hall' | 'floor'>('residence_hall');
   const [form, setForm] = useState({ title: '', description: '', location: '' });
   const [startsAt, setStartsAt] = useState<Date | null>(null);
   const [showPicker, setShowPicker] = useState(false);
@@ -127,17 +130,28 @@ export function EventsScreen() {
       Alert.alert('Missing info', 'A title and start date/time are required.');
       return;
     }
-    const hallId = forMyHall ? user?.residence_hall_id ?? null : null;
+    const hallId = invite === 'all' ? null : user?.residence_hall_id ?? null;
     try {
-      await createEvent.mutateAsync({
-        title: form.title.trim(),
-        description: form.description.trim() || null,
-        location_text: form.location.trim() || null,
-        starts_at: startsAt.toISOString(),
-        target_audience: hallId ? 'residence_hall' : 'all',
-        target_residence_hall_id: hallId,
-        poster: posterBase64 ? { base64: posterBase64, ext: posterExt } : null,
-      });
+      if (editingId) {
+        await updateEvent.mutateAsync({
+          id: editingId,
+          title: form.title.trim(),
+          description: form.description.trim() || null,
+          location_text: form.location.trim() || null,
+        });
+        setEditingId(null);
+      } else {
+        await createEvent.mutateAsync({
+          title: form.title.trim(),
+          description: form.description.trim() || null,
+          location_text: form.location.trim() || null,
+          starts_at: startsAt.toISOString(),
+          target_audience: hallId ? invite : 'all',
+          target_residence_hall_id: hallId,
+          target_floor: invite === 'floor' ? user?.floor ?? null : null,
+          poster: posterBase64 ? { base64: posterBase64, ext: posterExt } : null,
+        });
+      }
       setShowCreate(false);
       resetForm();
     } catch (err) {
@@ -219,6 +233,25 @@ export function EventsScreen() {
                       <Text style={[styles.detailText, { color: theme.text.secondary }]}>
                         {event.location_text}
                       </Text>
+                    </View>
+                  )}
+
+                  {canCreate && event.created_by === user?.id && (
+                    <View style={styles.rsvpRow}>
+                      <TouchableOpacity
+                        accessibilityRole="button"
+                        onPress={() => {
+                          setEditingId(event.id);
+                          setForm({ title: event.title, description: event.description ?? '', location: event.location_text ?? '' });
+                          setStartsAt(new Date(event.starts_at));
+                          setShowCreate(true);
+                        }}
+                      >
+                        <Text style={{ color: theme.text.accent }}>Edit</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity accessibilityRole="button" onPress={() => cancelEvent.mutate(event.id)}>
+                        <Text style={{ color: theme.text.accent }}>Cancel event</Text>
+                      </TouchableOpacity>
                     </View>
                   )}
 
@@ -356,14 +389,15 @@ export function EventsScreen() {
                     <Text style={[styles.fieldLabel, { color: theme.text.secondary }]}>Who's invited</Text>
                     <View style={styles.rsvpRow}>
                       {[
-                        { value: true, label: user.residence_hall ?? 'My hall' },
-                        { value: false, label: 'Everyone at school' },
+                        { value: 'residence_hall' as const, label: user.residence_hall ?? 'My hall' },
+                        ...(user.floor != null ? [{ value: 'floor' as const, label: `Floor ${user.floor}` }] : []),
+                        { value: 'all' as const, label: 'Everyone at school' },
                       ].map((option) => {
-                        const active = forMyHall === option.value;
+                        const active = invite === option.value;
                         return (
                           <TouchableOpacity
                             key={option.label}
-                            onPress={() => setForMyHall(option.value)}
+                            onPress={() => setInvite(option.value)}
                             style={[styles.rsvpButton, { backgroundColor: active ? theme.text.accent : theme.background.secondary }]}
                             accessibilityRole="radio"
                             accessibilityState={{ selected: active }}
@@ -379,7 +413,7 @@ export function EventsScreen() {
                 )}
 
                 <Button
-                  title="Create Event"
+                  title={editingId ? 'Save changes' : 'Create Event'}
                   onPress={handleCreate}
                   loading={creating}
                   fullWidth

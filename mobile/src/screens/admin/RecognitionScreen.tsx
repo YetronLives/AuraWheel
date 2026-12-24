@@ -15,7 +15,8 @@ import { useNavigation } from '@react-navigation/native';
 import { ArrowLeft, Award, Plus, X } from 'lucide-react-native';
 
 import { GradientBackground, Card, Button, Input } from '../../components';
-import { useCreateRecognition, useRecognitions } from '../../api/staff';
+import { useRecognitions } from '../../api/staff';
+import { useCreateShoutout } from '../../api/experience';
 import { useProfiles } from '../../api/profile';
 import { errorMessage } from '../../api/errors';
 import { fontSize, fontWeight, spacing, colors } from '../../constants';
@@ -44,19 +45,21 @@ export function RecognitionScreen() {
   const onRefresh = () => void recognitions.refetch();
   const senderIds = useMemo(() => [...new Set(items.map((r) => r.from_user))], [items]);
   const senders = useProfiles(senderIds);
-  const createRecognition = useCreateRecognition();
+  const createRecognition = useCreateShoutout();
   const saving = createRecognition.isPending;
 
   const [showForm, setShowForm] = useState(false);
   const [toName, setToName] = useState('');
+  const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
   const [category, setCategory] = useState<RecognitionCategory>('shoutout');
 
   const handleCreate = async () => {
-    if (!message.trim() || !toName.trim()) return;
+    if (!message.trim() || !email.trim()) return;
     try {
-      await createRecognition.mutateAsync({ toName, message, category, isPublic: true });
+      await createRecognition.mutateAsync({ name: toName, email, message, category });
       setToName('');
+      setEmail('');
       setMessage('');
       setCategory('shoutout');
       setShowForm(false);
@@ -114,6 +117,7 @@ export function RecognitionScreen() {
                   <Text style={[styles.message, { color: theme.text.secondary }]}>{r.message}</Text>
                   <Text style={[styles.from, { color: theme.text.muted }]}>
                     — {senders.data?.get(r.from_user)?.name ?? 'Staff'}
+                    {r.to_user ? (r.accepted_at ? ' · They agreed to see it' : ' · Waiting for them') : ''}
                   </Text>
                 </Card>
               );
@@ -132,7 +136,18 @@ export function RecognitionScreen() {
                 </TouchableOpacity>
               </View>
 
-              <Input value={toName} onChangeText={setToName} label="Recognize" placeholder="Who are you recognizing?" />
+              <Input value={toName} onChangeText={setToName} label="Name" placeholder="How should we address them?" />
+              <Input
+                value={email}
+                onChangeText={setEmail}
+                label="School email *"
+                placeholder="name@school.edu"
+                keyboardType="email-address"
+                autoCapitalize="none"
+              />
+              <Text style={[styles.from, { color: theme.text.muted }]}>
+                They see the note only after they agree. It is not a public board.
+              </Text>
               <Input
                 value={message}
                 onChangeText={setMessage}
@@ -172,7 +187,7 @@ export function RecognitionScreen() {
                 title="Send recognition"
                 onPress={handleCreate}
                 loading={saving}
-                disabled={!toName.trim() || !message.trim()}
+                disabled={!email.trim() || !message.trim()}
                 fullWidth
               />
             </View>

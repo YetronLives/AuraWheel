@@ -14,7 +14,8 @@ Personal data is kept for as long as the account exists. Nothing is deleted on a
 | Group memberships and messages | Until the user leaves, the group is deleted, or the account is deleted |
 | Event RSVPs | Until the account is deleted |
 | Push token | Until sign-out, account deletion, or Expo reports the device as unregistered |
-| AI assistant | Conversations are not stored. Only a per-day message count (`ai_usage`) is kept, for rate limiting. The legacy `ai_chat_sessions` table is no longer written to. Any old rows are included in exports and deleted with the account |
+| AI assistant | The latest conversation is stored in `ai_chat_sessions` so it is still there next time the assistant opens. A per-day message count (`ai_usage`) is also kept, for rate limiting. Sessions are included in exports and deleted with the account |
+| Hall board, quiet-hours notes, blocks, shout-outs | Until the account is deleted. A shout-out's words are hidden from the named student until they agree to read it |
 
 Messages sent to the AI assistant go to OpenAI to generate a reply and are subject to OpenAI's API data policy. They are not used for training. If the user has personalized suggestions turned on, a summary of their recent check-ins is included.
 
@@ -22,7 +23,7 @@ Messages sent to the AI assistant go to OpenAI to generate a reply and are subje
 
 Users can delete their account in Profile → Privacy & data → Delete my account. The `delete-account` edge function deletes the auth user. The database then cascades:
 
-- **Deleted:** profile, preferences, mood check-ins and summaries, class schedule, tasks, RSVPs, group memberships, push tokens, AI usage counts, and all alerts, concerns and RA notes *about* them.
+- **Deleted:** profile, preferences, mood check-ins and summaries, class schedule, tasks, RSVPs, group memberships, push tokens, AI usage counts, assistant conversations, hall-board posts, quiet-hours notes, blocks, and all alerts, concerns and RA notes *about* them. Shout-outs they received stay, with their name removed.
 - **Deleted for staff:** their duty shifts, rounds log, work orders they reported, recognitions they sent, and the RA notes they wrote. If a school needs RA notes to outlive the RA's account, change `ra_notes.ra_id` to `ON DELETE SET NULL` before the pilot.
 - **Kept but unlinked from them:** announcements, events, campus places and groups they created, group chat messages they sent, recognitions they received, and automatic alerts that were assigned to them as RA. Their name no longer appears next to these.
 - **Removed from storage:** event posters they uploaded that no remaining event uses.

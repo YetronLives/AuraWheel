@@ -18,6 +18,7 @@ const AUDIENCE_LABELS: Record<string, string> = {
   all: 'Everyone',
   campus: 'Your campus',
   residence_hall: 'Your hall',
+  floor: 'Your floor',
   ras: 'Staff',
 };
 

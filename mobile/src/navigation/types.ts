@@ -39,6 +39,9 @@ export type RootStackParamList = {
   GroupChat: { groupId: string; groupName: string };
   RequestGroup: undefined;
   Events: undefined;
+  FloorBoard: undefined;
+  StudyMatches: undefined;
+  ShoutOuts: undefined;
   EmotionWheel: undefined;
   Insights: undefined;
   Unwind: undefined;
@@ -54,6 +57,8 @@ export type RootStackParamList = {
   IncidentReport: undefined;
   Maintenance: undefined;
   Recognition: undefined;
+  HallNotes: undefined;
+  QuietNotes: undefined;
 };
 
 export type RootNavigation = NativeStackNavigationProp<RootStackParamList>;

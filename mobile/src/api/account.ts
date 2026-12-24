@@ -9,7 +9,7 @@ export async function exportMyData(userId: string): Promise<string> {
   const own = <T extends string>(table: T, column = 'user_id') =>
     supabase.from(table as never).select('*').eq(column, userId).limit(EXPORT_ROW_LIMIT);
 
-  const [profile, preferences, moods, classes, tasks, rsvps, memberships, messages, chats] = await Promise.all([
+  const [profile, preferences, moods, classes, tasks, rsvps, memberships, messages, chats, posts, quiet, blocks, shoutouts] = await Promise.all([
     supabase.from('users').select('*').eq('id', userId).single(),
     own('user_preferences'),
     own('mood_logs'),
@@ -19,9 +19,13 @@ export async function exportMyData(userId: string): Promise<string> {
     own('group_members'),
     own('group_chats'),
     own('ai_chat_sessions'),
+    own('floor_posts', 'author_id'),
+    own('quiet_notes', 'author_id'),
+    own('user_blocks', 'blocker_id'),
+    own('recognitions', 'to_user'),
   ]);
 
-  const results = { profile, preferences, moods, classes, tasks, rsvps, memberships, messages, chats };
+  const results = { profile, preferences, moods, classes, tasks, rsvps, memberships, messages, chats, posts, quiet, blocks, shoutouts };
   const failed = Object.values(results).find((r) => r.error);
   if (failed?.error) throw failed.error;
 
@@ -37,6 +41,10 @@ export async function exportMyData(userId: string): Promise<string> {
       group_memberships: memberships.data,
       group_messages: messages.data,
       assistant_sessions: chats.data,
+      floor_posts: posts.data,
+      quiet_notes: quiet.data,
+      blocks: blocks.data,
+      shoutouts: shoutouts.data,
     },
     null,
     2

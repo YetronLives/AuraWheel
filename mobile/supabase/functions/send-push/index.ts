@@ -10,13 +10,13 @@
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
-type ItemType = 'announcements' | 'events';
+type ItemType = 'announcements' | 'events' | 'messages';
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 const EXPO_BATCH_SIZE = 100;
 const CLAIM_WINDOW_MINUTES = 15;
 
-const PREFERENCE_COLUMN: Record<ItemType, 'notify_announcements' | 'notify_events'> = {
+const PREFERENCE_COLUMN: Record<Exclude<ItemType, 'messages'>, 'notify_announcements' | 'notify_events'> = {
   announcements: 'notify_announcements',
   events: 'notify_events',
 };
@@ -29,6 +29,7 @@ interface Item {
   target_audience: 'all' | 'campus' | 'residence_hall' | 'floor' | 'group' | null;
   target_campus_id: string | null;
   target_residence_hall_id: string | null;
+  target_floor?: number | null;
   content?: string;
   description?: string | null;
   location_text?: string | null;
@@ -47,6 +48,131 @@ function json(body: unknown, status = 200): Response {
 
 const truncate = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 
+function inQuietHours(now: Date, timeZone: string, start: string, end: string): boolean {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone,
+  }).formatToParts(now);
+  const hour = Number(parts.find((part) => part.type === 'hour')?.value ?? '0');
+  const minute = Number(parts.find((part) => part.type === 'minute')?.value ?? '0');
+  const mins = hour * 60 + minute;
+  const [startHour, startMinute] = start.slice(0, 5).split(':').map(Number);
+  const [endHour, endMinute] = end.slice(0, 5).split(':').map(Number);
+  const startM = startHour * 60 + startMinute;
+  const endM = endHour * 60 + endMinute;
+  if (startM === endM) return false;
+  if (startM < endM) return mins >= startM && mins < endM;
+  return mins >= startM || mins < endM;
+}
+
+async function sendGroupMessagePush(
+  admin: ReturnType<typeof createClient>,
+  id: string
+): Promise<Response> {
+  const cutoff = new Date(Date.now() - CLAIM_WINDOW_MINUTES * 60_000).toISOString();
+  const { data: claimed, error: claimError } = await admin
+    .from('group_chats')
+    .update({ push_sent_at: new Date().toISOString() })
+    .eq('id', id)
+    .is('push_sent_at', null)
+    .gte('created_at', cutoff)
+    .select('id, group_id, user_id, message')
+    .maybeSingle();
+  if (claimError) return json({ error: 'Could not claim item' }, 500);
+  if (!claimed?.group_id) return json({ sent: 0, skipped: 'already sent, too old, or not found' });
+
+  const { data: group, error: groupError } = await admin
+    .from('study_groups')
+    .select('id, name, school_id')
+    .eq('id', claimed.group_id)
+    .maybeSingle();
+  if (groupError || !group) return json({ error: 'Could not load group' }, 500);
+
+  const { data: members, error: memberError } = await admin
+    .from('group_members')
+    .select('user_id')
+    .eq('group_id', group.id);
+  if (memberError) return json({ error: 'Could not load group members' }, 500);
+  const memberIds = (members ?? []).map((member) => member.user_id).filter((userId) => userId && userId !== claimed.user_id);
+  if (!memberIds.length) return json({ sent: 0 });
+
+  const { data: school } = await admin
+    .from('schools')
+    .select('timezone, quiet_hours_start, quiet_hours_end')
+    .eq('id', group.school_id)
+    .maybeSingle();
+  const quiet =
+    school?.quiet_hours_start &&
+    school?.quiet_hours_end &&
+    inQuietHours(new Date(), school.timezone || 'America/New_York', school.quiet_hours_start, school.quiet_hours_end);
+
+  const optedOut = new Set<string>();
+  const allowDuringQuiet = new Set<string>();
+  for (let i = 0; i < memberIds.length; i += 500) {
+    const slice = memberIds.slice(i, i + 500);
+    const { data, error } = await admin
+      .from('user_preferences')
+      .select('user_id, notify_group_messages, mute_chat_quiet_hours')
+      .in('user_id', slice);
+    if (error) return json({ error: 'Could not load preferences' }, 500);
+    data?.forEach((pref) => {
+      if (pref.notify_group_messages === false) optedOut.add(pref.user_id);
+      if (pref.mute_chat_quiet_hours === false) allowDuringQuiet.add(pref.user_id);
+    });
+  }
+  const recipients = memberIds.filter((userId) => {
+    if (optedOut.has(userId)) return false;
+    if (quiet && !allowDuringQuiet.has(userId)) return false;
+    return true;
+  });
+  if (!recipients.length) return json({ sent: 0 });
+
+  const { data: tokens, error: tokenError } = await admin
+    .from('user_push_tokens')
+    .select('push_token, user_id')
+    .in('user_id', recipients)
+    .limit(20_000);
+  if (tokenError) return json({ error: 'Could not load recipients' }, 500);
+  const pushTokens = [
+    ...new Set((tokens ?? []).map((row) => row.push_token)),
+  ].filter((token) => token.startsWith('ExponentPushToken[') || token.startsWith('ExpoPushToken['));
+  if (!pushTokens.length) return json({ sent: 0 });
+
+  const headers: Record<string, string> = { Accept: 'application/json', 'Content-Type': 'application/json' };
+  const expoToken = Deno.env.get('EXPO_ACCESS_TOKEN');
+  if (expoToken) headers.Authorization = `Bearer ${expoToken}`;
+  const title = truncate(group.name || 'Group chat', 80);
+  const body = truncate(claimed.message ?? 'New message', 180);
+  const data = { screen: 'GroupChat', type: 'messages', id: group.id, groupName: group.name };
+
+  let sent = 0;
+  const invalidTokens: string[] = [];
+  for (let i = 0; i < pushTokens.length; i += EXPO_BATCH_SIZE) {
+    const batch = pushTokens.slice(i, i + EXPO_BATCH_SIZE);
+    try {
+      const res = await fetch(EXPO_PUSH_URL, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(batch.map((to) => ({ to, title, body, data, sound: 'default' }))),
+      });
+      if (!res.ok) continue;
+      const { data: tickets } = (await res.json()) as { data: ExpoTicket[] };
+      tickets.forEach((ticket, index) => {
+        if (ticket.status === 'ok') sent += 1;
+        else if (ticket.details?.error === 'DeviceNotRegistered') invalidTokens.push(batch[index]);
+      });
+    } catch (error) {
+      console.error('expo push request failed', error instanceof Error ? error.message : error);
+    }
+  }
+  if (invalidTokens.length) {
+    await admin.from('user_push_tokens').delete().in('push_token', invalidTokens);
+  }
+  return json({ sent, recipients: pushTokens.length });
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
 
@@ -57,14 +183,18 @@ Deno.serve(async (req) => {
   } catch {
     return json({ error: 'Invalid body' }, 400);
   }
-  if ((type !== 'announcements' && type !== 'events') || typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) {
+  if (
+    (type !== 'announcements' && type !== 'events' && type !== 'messages') ||
+    typeof id !== 'string' ||
+    !/^[0-9a-f-]{36}$/i.test(id)
+  ) {
     return json({ error: 'Invalid body' }, 400);
   }
-  const itemType = type as ItemType;
-
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  if (type === 'messages') return sendGroupMessagePush(admin, id);
+  const itemType = type as Exclude<ItemType, 'messages'>;
 
   // Claim the row. Only one caller can flip push_sent_at from null.
   const cutoff = new Date(Date.now() - CLAIM_WINDOW_MINUTES * 60_000).toISOString();
@@ -86,7 +216,7 @@ Deno.serve(async (req) => {
   // Everyone with a device token in the item's audience, except the author.
   let recipients = admin
     .from('user_push_tokens')
-    .select('push_token, user_id, users!inner(school_id, campus_id, residence_hall_id)')
+    .select('push_token, user_id, users!inner(school_id, campus_id, residence_hall_id, floor)')
     .eq('users.school_id', item.school_id);
 
   switch (item.target_audience) {
@@ -95,9 +225,13 @@ Deno.serve(async (req) => {
       recipients = recipients.eq('users.campus_id', item.target_campus_id);
       break;
     case 'residence_hall':
+      if (!item.target_residence_hall_id) return json({ sent: 0, skipped: 'hall audience without a hall' });
+      recipients = recipients.eq('users.residence_hall_id', item.target_residence_hall_id);
+      break;
     case 'floor':
       if (!item.target_residence_hall_id) return json({ sent: 0, skipped: 'hall audience without a hall' });
       recipients = recipients.eq('users.residence_hall_id', item.target_residence_hall_id);
+      if (item.target_floor != null) recipients = recipients.eq('users.floor', item.target_floor);
       break;
     case 'group': {
       if (!item.group_id) return json({ sent: 0, skipped: 'group audience without a group' });

@@ -33,6 +33,7 @@ import {
   Share2,
   User,
   UserPlus,
+  Users,
   X,
   type LucideIcon,
 } from 'lucide-react-native';
@@ -68,7 +69,7 @@ import type { School } from '../../types';
 import { useTheme } from '../../hooks/useTheme';
 
 type CodeModalMode = 'connect-ra' | 'staff-code';
-type NotifyKey = 'notify_announcements' | 'notify_events';
+type NotifyKey = 'notify_announcements' | 'notify_events' | 'notify_group_messages' | 'mute_chat_quiet_hours';
 
 export function ProfileScreen({ navigation }: RootScreenProps<'Profile'>) {
   const darkMode = useAppStore((state) => state.darkMode);
@@ -232,6 +233,12 @@ export function ProfileScreen({ navigation }: RootScreenProps<'Profile'>) {
             )}
             {switchRow(Calendar, 'New events', 'Programs in your hall and on campus', prefs?.notify_events ?? true, (v) =>
               toggleNotify('notify_events', v)
+            )}
+            {switchRow(Users, 'Group messages', 'When someone writes in a group you joined', prefs?.notify_group_messages ?? true, (v) =>
+              toggleNotify('notify_group_messages', v)
+            )}
+            {switchRow(Moon, 'Quiet hours mute', 'Hold group-message alerts during quiet hours', prefs?.mute_chat_quiet_hours ?? true, (v) =>
+              savePreferences.mutate({ mute_chat_quiet_hours: v })
             )}
           </Card>
 
